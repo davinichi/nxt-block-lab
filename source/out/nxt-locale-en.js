@@ -283,3 +283,5 @@ Object.assign(T,{"プログラム容量の制限": "Program size limits", "NBL�
 Object.assign(T,{"大容量・実機テスト（B・C／光3／超音波2）": "Large-program hardware test (B+C / light 3 / ultrasonic 2)", "大容量テスト：左B・右C、光3、超音波2。停止命令600回と進捗表示の後、センサー確認と20％・約2秒走行。距離20cm未満または範囲外では停止・走行省略します。": "Large test: B+C, light 3, ultrasonic 2. Runs 600 stop commands with progress display, then checks sensors and drives at 20% for about 2 seconds. Stops/skips driving below 20 cm or out of range."});
 
 Object.assign(T,{"本体の空き容量": "Free storage on brick", "本体の保存用メモリー空き容量（連続空き領域とは異なります）": "Free storage on brick (not the largest contiguous area)", "空き容量の応答が正しくありません。": "Invalid free storage response.", "転送に失敗しました：": "Transfer failed: ", "実行開始に失敗しました：": "Starting the program failed: ", "段階：": "Stage: ", "ファイル作成": "Create file", "書き込み終了": "Close written file", "読み戻し・照合": "Readback verification", "書き込み済み：": "Bytes written: ", "プログラム：": "Program: ", "NXTエラー：": "NXT error: "});
+
+T["メモリー整理とDefrag"]="Memory maintenance and Defrag";
