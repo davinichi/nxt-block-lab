@@ -28,7 +28,7 @@ export const structureToolbox={
 export function installStructureWorkspace(workspace,B){
  workspace.registerToolboxCategoryCallback('NXT_PROCEDURES',ws=>{
   const result=[{kind:'button',text:'マイブロックを作る',callbackKey:'NXT_CREATE_MY_BLOCK'},{kind:'label',text:'数値の引数を渡せます。戻り値・再帰は未対応。'}];
-  const definitions=ws.getTopBlocks(false).filter(isStructureDefinition);
+  const definitions=ws.getTopBlocks(false).filter(isStructureDefinition).sort((a,b)=>{const x=a.getFieldValue('NAME'),y=b.getFieldValue('NAME');return x===y?0:x<y?-1:1;});
   for(const d of definitions){const [name,args]=d.getProcedureDef();result.push({kind:'block',type:'procedures_callnoreturn',extraState:{name,params:args},inputs:Object.fromEntries(args.map((_,i)=>['ARG'+i,n(0)]))});}
   return result;
  });

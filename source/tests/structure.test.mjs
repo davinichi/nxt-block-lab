@@ -72,3 +72,12 @@ test('argument is an EBL-style name-only non-editable serializable label',()=>{
  const w=load('myblock'),arg=w.getAllBlocks(false).find(b=>b.type==='nxt_argument');assert.equal(arg.getField('NAME').EDITABLE,false);assert.equal(arg.toString(),'高さ');assert.equal(w.getAllBlocks(false).find(b=>b.type==='procedures_callnoreturn').getInputsInline(),true);
  const copy=new B.Workspace();B.serialization.workspaces.load(B.serialization.workspaces.save(w),copy);assert.equal(copy.getBlockById(arg.id).getFieldValue('NAME'),'高さ');assert.deepEqual(execute(parse(copy)),execute(parse(w)));copy.dispose();w.dispose();
 });
+
+test('My Block flyout uses EBL code-unit order and updates after rename',()=>{
+ const w=new B.Workspace();for(const name of ['直進','a','2_turn','01_start','Z','10_turn','あ'])createMyBlock(w,{name});
+ w.registerToolboxCategoryCallback=(key,cb)=>{w[key]=cb;};installStructureWorkspace(w,B);
+ const names=()=>w.NXT_PROCEDURES(w).filter(x=>x.type==='procedures_callnoreturn').map(x=>x.extraState.name);
+ assert.deepEqual(names(),['01_start','10_turn','2_turn','Z','a','あ','直進']);
+ w.getTopBlocks(false).find(b=>b.getFieldValue('NAME')==='直進').setFieldValue('00_setup','NAME');
+ assert.deepEqual(names(),['00_setup','01_start','10_turn','2_turn','Z','a','あ']);w.dispose();
+});
