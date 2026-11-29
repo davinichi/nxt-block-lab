@@ -223,7 +223,13 @@ export function compile(program){
     a.jump(loop);a.label(reached);
    }
    else if(limit!==zero){const start=elapsedStart(),loop=fresh('sync_wait'),state=temp('u8');a.wait(c(50,'u32'));a.label(loop);a.wait(c(10,'u32'));timeout(start,60000);for(const p of ps){a.emit(OP.GETOUT,state,c(p,'u8'),6);a.branch('!=',state,zero,loop);}}
-   a.label(done);if(s.action!=='run')finishMotor(s.ports);break;
+   a.label(done);if(s.action!=='run'){
+    finishMotor(s.ports);
+    // Stock firmware IDLE decays Actual/Target/SetSpeed rather than clearing
+    // them immediately. Allow the prior signed turn state to settle before
+    // another movement starts and takes fresh encoder origins. No counter reset.
+    if(regulated&&ratio)a.wait(c(120,'u32'));
+   }break;
   }
   case 'motorPairAngle':{const left=portList(s.leftPort),right=portList(s.rightPort);if(left.length!==1||right.length!==1||left[0]===right[0])throw Error('左右に異なるモーター1個ずつを指定してください。');const degrees=checked(s.degrees,0,36000,'回す角度','u32'),done=fresh('pair_angle_done');a.branch('==',degrees,zero,done);const ls=motor(s.leftPort,s.leftSpeed,degrees),rs=motor(s.rightPort,s.rightSpeed,degrees);a.branch('==',ls,zero,fail);a.branch('==',rs,zero,fail);const start=elapsedStart(),loop=fresh('pair_angle'),state=temp('u8');a.wait(c(50,'u32'));a.label(loop);timeout(start,60000);a.wait(c(10,'u32'));for(const p of [left[0],right[0]]){a.emit(OP.GETOUT,state,c(p,'u8'),6);a.branch('!=',state,zero,loop);}a.label(done);finishMotor(s.leftPort|s.rightPort);break;}
   case 'motorRun':motor(s.ports,s.speed);break;

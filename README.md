@@ -1,4 +1,4 @@
-# NXT Block Lab（NBL）0.3.28
+# NXT Block Lab（NBL）0.3.29
 
 LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミングWebアプリです。
 
@@ -6,7 +6,7 @@ LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミ�
 - [別サーバーへの設置・更新手順](docs/SELF_HOSTING.md)
 - [ここまでのリリースノート](CHANGELOG.md)
 - [開発記事：LEGO Mindstorms NXT復活作戦](docs/articles/LEGO-Mindstorms-NXT-revival.md)
-- [設置用ZIP](releases/nbl-web-0.3.28.zip) / [開発用ソースZIP](releases/nbl-source-0.3.28.zip)
+- [設置用ZIP](releases/nbl-web-0.3.29.zip) / [開発用ソースZIP](releases/nbl-source-0.3.29.zip)
 
 設置用ZIPを展開し、中身をHTTPSの公開フォルダーに置くだけで運用できます。サーバー側のデータベース・APIキー・ChatGPTログインは不要です。
 
@@ -14,7 +14,7 @@ LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミ�
 | --- | --- |
 | source/dist | コンパイラー、NXT通信、ブロック定義などの編集用ソース |
 | source/out | 配信する画面・使い方・翻訳・Blocklyを含む全ファイル |
-| source/tests | 371件の自動テストと実行モデル |
+| source/tests | 372件の自動テストと実行モデル |
 | docs | 別サーバー運用・更新・移行手順 |
 | releases | 配布ZIP、ファイル一覧、SHA-256 |
 | scripts | 配布ZIPを再生成するスクリプト |
@@ -53,6 +53,6 @@ npm start
 
 ## 実行ファイルの上限
 
-0.3.28からNBLの上限は64KB（64,000 bytes）です。NXTの実行用RAM・命令数・分岐距離・本体空き容量の制限は別に適用されます。[容量の説明と検証範囲](docs/PROGRAM-SIZE.md)
+0.3.29からNBLの上限は64KB（64,000 bytes）です。NXTの実行用RAM・命令数・分岐距離・本体空き容量の制限は別に適用されます。[容量の説明と検証範囲](docs/PROGRAM-SIZE.md)
 
 [メモリー状況別の対処・バックアップ・Defrag手順](docs/MEMORY-MAINTENANCE.md)

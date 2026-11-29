@@ -32,3 +32,19 @@ test('parallel starts and turn correction finish without stopping another start 
 test('stalled and wrong-direction movement turns time out',()=>{
  for(const options of [{stalled:true},{motorRate:()=>-1}]){const r=run([turn(-100)],{...options,stepBudget:1500000});assert.equal(r.halted,'STOP');assert(r.motors.every(m=>!m.run));}
 });
+
+// Stock dOutputMotorIdleControl reduces MotorTargetSpeed one step per output
+// tick; an IDLE command does not clear it immediately. Model that state
+// separately from the ideal kinematic VM used above.
+test('forward-spin-forward waits for previous signed speed state to clear',()=>{
+ for(const ratio of [-100,100,-50,50]){
+  const forward=degrees=>({type:'motorDistance',leftPort:2,rightPort:4,speed:50,degrees});
+  const r=run([forward(614),turn(ratio,50,6,135),forward(1228)]);
+  const state=Array.from({length:3},()=>({target:0,idle:true,tick:0,finiteStarts:0}));
+  for(const e of r.events){const m=state[e.port],dt=e.tick-m.tick;if(m.idle)m.target=Math.sign(m.target)*Math.max(0,Math.abs(m.target)-dt);m.tick=e.tick;
+   if(e.flags===31&&e.run){if(++m.finiteStarts===2)assert.equal(Math.abs(m.target),0,`port ${e.port}: turn state leaked into the next straight movement`);}
+   if(e.flags&2){if(e.run){m.target=e.speed;m.idle=false;}else m.idle=true;}
+  }
+  assert(r.motors.every(m=>!m.run));
+ }
+});

@@ -61,7 +61,7 @@ function connectionEnvironment(){
 $('connectionType').onchange=connectionEnvironment;connectionEnvironment();
 try{const saved=JSON.parse(localStorage.getItem(storage)||'null');if(saved?.format==='nxt-block-lab'&&saved.version===1)load(saved.workspace,saved.name,saved.projectName);else load(sample('tone'),'FirstSound');}catch{load(sample('tone'),'FirstSound');}
 new ResizeObserver(()=>Blockly.svgResize(workspace)).observe($('blocklyDiv'));
-window.nxtLab={workspace,compile:()=>compile(workspaceProgram(workspace)),getProject:project,version:'0.3.28',loadSample:name=>load(sample(name),name)};
+window.nxtLab={workspace,compile:()=>compile(workspaceProgram(workspace)),getProject:project,version:'0.3.29',loadSample:name=>load(sample(name),name)};
 
 $('exportCsv').onclick=async()=>{if(busy)return;busy=true;update();try{const name=$('csvName').value+'.csv';const data=await connection.readCsv(name);download(data,name,'text/csv');feedback(name+' を本体から保存しました。');}catch(e){feedback('CSVを取得できません：'+e.message,true);}finally{busy=false;update();}};
 
