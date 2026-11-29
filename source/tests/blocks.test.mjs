@@ -3,7 +3,7 @@ import {setupBlocks,sample,workspaceProgram} from '../dist/nxt-blocks.js';import
 const dom=new JSDOM('<!doctype html><html><body></body></html>',{runScripts:'outside-only'}),context=dom.getInternalVMContext();
 for(const f of ['blockly_compressed.js','blocks_compressed.js','ja.js'])vm.runInContext(fs.readFileSync(new URL('../out/vendor/'+f,import.meta.url),'utf8'),context);
 const B=context.Blockly;const palette=setupBlocks(B);
-for(const name of ['battery','parallelEvents','movementSync','sync','tone','move','touch','distance','line','linePid','empty','compareStandard','comparePid','comparePower','myblock','movement','screen','data','record','event'])test('Blockly sample '+name+' compiles and survives save/load',()=>{const w=new B.Workspace();B.serialization.workspaces.load(sample(name),w);const p=workspaceProgram(w),data=compile(p).data;assert(data.length>38);const saved=B.serialization.workspaces.save(w),copy=new B.Workspace();B.serialization.workspaces.load(saved,copy);assert.deepEqual(compile(workspaceProgram(copy)).data,data);w.dispose();copy.dispose();});
+for(const name of ['primarySchool2','battery','parallelEvents','movementSync','sync','tone','move','touch','distance','line','linePid','empty','compareStandard','comparePid','comparePower','myblock','movement','screen','data','record','event'])test('Blockly sample '+name+' compiles and survives save/load',()=>{const w=new B.Workspace();B.serialization.workspaces.load(sample(name),w);const p=workspaceProgram(w),data=compile(p).data;assert(data.length>38);const saved=B.serialization.workspaces.save(w),copy=new B.Workspace();B.serialization.workspaces.load(saved,copy);assert.deepEqual(compile(workspaceProgram(copy)).data,data);w.dispose();copy.dispose();});
 test('detached incomplete blocks are preserved but excluded from the executable',()=>{
  const w=new B.Workspace();B.serialization.workspaces.load(sample('tone'),w);const original=compile(workspaceProgram(w)).data;
  w.newBlock('math_number');const motor=w.newBlock('nxt_motor_single_run');const sensor=w.newBlock('nxt_light');motor.getInput('SPEED').connection.connect(sensor.outputConnection);w.newBlock('ev3_wait_seconds');
@@ -83,4 +83,10 @@ test('large hardware sample fits new ceiling, serializes and handles obstacle/no
   if(driving.length)assert(result.tick-driving[0].tick<8000);
  }
  w.dispose();copy.dispose();
+});
+
+test('classroom sample preserves attached workspace and returns independent copies',()=>{
+ const original=JSON.parse(fs.readFileSync(new URL('../out/samples/Prim_School_2.nxtlab',import.meta.url),'utf8'));
+ assert.deepEqual(sample('primarySchool2'),original.workspace);
+ const changed=sample('primarySchool2');changed.blocks.blocks.length=0;assert.deepEqual(sample('primarySchool2'),original.workspace);
 });

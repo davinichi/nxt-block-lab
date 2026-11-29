@@ -1,3 +1,4 @@
+import {schoolProject} from './nxt-school-sample.js';
 import {setupMathBlocks,parseMath} from './nxt-math.js';
 import {setupExtraBlocks,parseExtraStatement,parseExtraExpression,sensorExtras} from './nxt-extras.js';
 import {setupStructureBlocks,structureToolbox,createStructureParser,structureSample} from './nxt-structure.js';
@@ -172,6 +173,7 @@ export function workspaceProgram(workspace){
  const main=chain(starts[0].getNextBlock()),parallel=starts.slice(1).map(b=>chain(b.getNextBlock())),events=roots.filter(b=>['ev3_when_condition','ev3_when_changed','ev3_when_message'].includes(b.type)).map(b=>({kind:b.type.slice(9),...(b.type==='ev3_when_message'?{message:String(b.getFieldValue('MESSAGE')).trim()}:b.type==='ev3_when_condition'?{condition:value(b,'BOOL')}:{value:value(b,'VALUE')}),body:chain(b.getNextBlock())}));return parallel.length?{init:structure.prelude,main,parallel,...(events.length?{events}:{})}:{main:[...structure.prelude,...main],...(events.length?{events}:{})};
 }
 export function sample(name){
+ if(name==='primarySchool2')return structuredClone(schoolProject.workspace);
  if(name==='battery'){
   const pause={type:'ev3_wait_seconds',inputs:{SECONDS:{shadow:{type:'math_number',fields:{NUM:.5}}}}};
   const display={type:'nxt_display_number',fields:{ROW:1},inputs:{VALUE:{block:{type:'nxt_battery_voltage'}}},next:{block:pause}};

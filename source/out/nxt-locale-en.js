@@ -293,3 +293,5 @@ Object.assign(T,{
  '作成後は定義ブロックを右クリックし「名前・引数を編集」で変更できます。':'After creating a definition, right-click it and choose Edit name and parameters.',
  '定義の中に命令をつなぎ、マイブロックの同じ名前のブロックをスタートにつなげて使います。':'Place commands inside the definition, then connect the matching My Block call to Start.'
 });
+
+Object.assign(T,{'Prim_School_2（授業用）':'Prim_School_2 (classroom)','授業用サンプル Prim_School_2 を開きました。左B・右C、タイヤ直径56mm・トレッド105mm。マイブロックを組み合わせて使います。':'Opened Prim_School_2. Left B / right C, 56 mm wheels, 105 mm track. Combine its My Blocks to build your program.'});
