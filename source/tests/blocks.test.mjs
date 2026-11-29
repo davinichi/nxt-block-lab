@@ -72,3 +72,15 @@ test('PID line sample corrects both sides, bounds output and stops after 20 seco
   assert(compile(p).bytes<50000);w.dispose();
  }
 });
+
+test('large hardware sample fits new ceiling, serializes and handles obstacle/no echo',()=>{
+ const w=new B.Workspace();B.serialization.workspaces.load(sample('largeTest'),w);const p=workspaceProgram(w),r=compile(p);console.log('Large hardware sample:',r.bytes,'bytes');assert(r.bytes>65535&&r.bytes<100000);
+ const copy=new B.Workspace();B.serialization.workspaces.load(B.serialization.workspaces.save(w),copy);assert.deepEqual(compile(workspaceProgram(copy)).data,r.data);
+ for(const distance of [42,10,255]){
+  const result=runPidSample(p,{distance,sensor:({port})=>{assert.equal(port,3);return 45;},stepBudget:2000000});
+  assert(result.screens.some(s=>s.text==='650'));assert(result.screens.some(s=>s.text==='4 DONE'));assert(result.motors.every(m=>!m.run));
+  const driving=result.events.filter(e=>e.run&&e.speed>0);assert.equal(driving.length>0,distance===42);assert(driving.every(e=>[1,2].includes(e.port)&&e.speed===20));
+  if(driving.length)assert(result.tick-driving[0].tick<8000);
+ }
+ w.dispose();copy.dispose();
+});

@@ -37,3 +37,21 @@ NBL 0.3.25 raises the application RXE file ceiling from 50,000 to 100,000 bytes.
 Runtime RAM (including aligned clump bookkeeping), 16,383 data items, 65,535 code words, signed 16-bit branch distances, and the 16-bit metadata cursor are checked separately. A file below 100,000 bytes can still exceed one of those limits. Dynamic allocations during execution need additional RAM. Transfer also requires sufficient contiguous free flash; device errors are reported.
 
 60,240-byte and 99,470-byte programs were compiled and executed in an independent software model. Mock transfer/readback tests cover files above 65,535 bytes. Physical NXT transfer and execution of these large programs have not yet been verified.
+
+## 大容量・実機テストの使い方
+
+サンプル一覧の最下段「大容量・実機テスト（B・C／光3／超音波2）」を選びます。生成サイズは67,638 bytesです。
+
+- モーター：B・C、光センサー：3、超音波センサー：2。
+- 本体画面の「1 SIZE TEST」では停止命令650回と進捗表示で大容量の命令領域を実行します。この区間では走行しません。
+- 「2 SENSORS」で光と距離を表示し、3秒待ちます。
+- 「3 DRIVE / SKIP」で距離が20cm以上255cm未満なら20%で約2秒走行します。20cm未満・範囲外なら走行を省略し、走行中もこの条件を外れれば停止します。
+- 「4 DONE」が表示され、音が鳴れば最後まで到達しています。5秒後に終了します。
+
+最初は車輪を浮かせて転送・実行・完了表示を確認し、次に走行スペースで確認してください。超音波センサーは安全装置ではありません。転送後にPCから切り離した状態でも確認できます。CSV記録は行いません。大容量化のため停止命令を多数並べた検証専用プログラムです。
+
+実機での結果として、転送の成否、最後に表示された段階、センサー値、モーターの動作をお知らせください。このサンプルの実機検証はこれからです。
+
+### Large hardware sample
+
+Select the last sample: Large hardware test (B/C, light 3, ultrasonic 2). The RXE is 67,638 bytes. It executes 650 stop commands with progress display, shows sensor values, then runs motors B/C at 20% for about two seconds only while the ultrasonic reading is at least 20 and below 255 cm. It ends with 4 DONE and a tone. No CSV is recorded. First test with wheels raised, then in a clear driving area. Physical verification is pending.

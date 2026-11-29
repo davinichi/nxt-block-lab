@@ -187,6 +187,20 @@ export function sample(name){
  const n=NUM=>({shadow:{type:'math_number',fields:{NUM}}}),sensor=(kind,port)=>({block:{type:{touch:'nxt_touch_value',light:'nxt_light',distance:'nxt_distance'}[kind]||'nxt_sensor',fields:{PORT:String(port),...(kind==='light'?{MODE:kind}:['touch','distance'].includes(kind)?{}:{KIND:kind})}}});
  const run=(speed=25)=>({type:'ev3_motor_l_run',fields:{PORTS:'6'},inputs:{SPEED:n(speed)}}),stop={type:'ev3_stop'};
  const link=steps=>{for(let i=steps.length-2;i>=0;i--)steps[i].next={block:steps[i+1]};return steps[0];};
+ if(name==='largeTest'){
+  const text=(TEXT,ROW=1)=>({type:'nxt_display_text',fields:{TEXT,ROW}});
+  const display=(value,ROW)=>({type:'nxt_display_number',fields:{ROW},inputs:{VALUE:value}});
+  const variable={id:'largeTest_range',name:'RangeCm',type:''};
+  const range=()=>({block:{type:'variables_get',fields:{VAR:{id:variable.id}}}});
+  const readRange=()=>({type:'variables_set',fields:{VAR:{id:variable.id}},inputs:{VALUE:sensor('distance',2)}});
+  const compare=(type,a,b)=>({block:{type:'ev3_op_'+type,inputs:{A:a,B:b}}});
+  const valid=()=>compare('and',compare('gte',range(),n(20)),compare('lt',range(),n(255)));
+  const scan=()=>[readRange(),display(sensor('light',3),5),display(range(),7)];
+  const body=link([...scan(),{type:'ev3_wait_seconds',inputs:{SECONDS:n(.05)}}]);
+  const drive=link([{type:'nxt_timer_reset'},run(20),{type:'controls_whileUntil',fields:{MODE:'WHILE'},inputs:{BOOL:compare('and',compare('lt',{block:{type:'nxt_timer'}},n(2)),valid()),DO:{block:body}}},{type:'ev3_stop'}]);
+  const steps=[{type:'ev3_stop'},{type:'nxt_display_clear'},text('1 SIZE TEST'),...Array.from({length:13},(_,group)=>({type:'controls_repeat_ext',collapsed:true,inputs:{TIMES:n(1),DO:{block:link(Array.from({length:50},(_,j)=>{const i=group*50+j;return [{type:'ev3_stop'},...((i+1)%10===0?[display(n(i+1),3)]:[])];}).flat())}}})),text('2 SENSORS'),text('LIGHT P3',4),text('DIST P2 cm',6),...scan(),{type:'ev3_wait_seconds',inputs:{SECONDS:n(3)}},readRange(),text('3 DRIVE / SKIP'),{type:'controls_if',inputs:{IF0:valid(),DO0:{block:drive}}},{type:'ev3_stop'},text('4 DONE'),{type:'ev3_tone',inputs:{FREQUENCY:n(660),MS:n(150)}},{type:'ev3_wait_seconds',inputs:{SECONDS:n(5)}}];
+  return {variables:[variable],blocks:{languageVersion:0,blocks:[{type:'ev3_start',x:40,y:40,next:{block:link(steps)}}]}};
+ }
  if(name==='linePid'){
   // Evaluate the stateful PID once per cycle, then reuse its bounded output.
   const ids=['BaseSpeed','TargetLight','Kp','Ki','Kd','Correction'];
