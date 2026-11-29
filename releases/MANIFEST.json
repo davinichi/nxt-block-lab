@@ -3,14 +3,17 @@
   "provenance": {
     "version": "0.3.23",
     "date": "2026-11-29",
-    "sites_source_commit": "95b25e58b73b1eaa9c696fdb39fe5645c32c9709",
-    "public_url": "https://nxt-block-lab.davinichi-9576.chatgpt.site/"
+    "sites_source_commit": "d966680e7127182dab69ce65a9bb7c0e2c3254a4",
+    "public_url": "https://nxt-block-lab.davinichi-9576.chatgpt.site/",
+    "license_revision": "1.0 (2026-11-29)"
   },
   "web_files": {
     "groups-guide.html": "f88265fc2457a03248c1412221ea0d4d683ed0ff2f2d1b0363fb0328a2b2679a",
     "guide-en.html": "e18bf7670bd5b190d92358fffee3bf0b671fea4bed8852ed5e1c526380a81bb5",
     "guide.html": "ee15fb329bd99ffd52bcb32dea135302e4e1b6a900e99629c7250aadf5f7e79a",
-    "index.html": "16274e7bd8e102729d36f5928b22a7006165b2b74e042f5b33768d213413e034",
+    "index.html": "948bb65ebef1aa856111b80ac60b777ec0370591c6e2d11dde0a3bf542b76e06",
+    "license.html": "ef20c79587ab11efe6c58ad49cab5e2591923b8224a7dfe7d0932a4c2fd4f414",
+    "LICENSE.txt": "b88f50c665f08199eacfe570af762760e876f47022690bc03d575c5456b35933",
     "motor-guide.html": "46b5d1e27d129ed90b0eac54121b8ba21b83b57390683a3208a4351ccdd357a4",
     "nxt-app.js": "1cd8a9c3918a770cdbc58228120ee41354db3d089d4bc4e8b6a014a8f5992ac7",
     "nxt-blocks.js": "7832b8af2db0d776beb84925c7d9a9870bae2e033118519c1f6809de75628232",
@@ -29,7 +32,7 @@
     "nxt-structure.js": "2bac11a99c1b929e0bb37a15b661679be8966f7c4840995fa7435a63cfe14237",
     "nxt-usb.js": "e480febcf9c9e4f30ed1c16261d4abf54c3590977f4ca09b33308da08ad783e9",
     "nxt.css": "922a882f74390e3579f85c1fe3b5d13971235c33a2516423021a1babb2aea6fb",
-    "THIRD_PARTY.txt": "c758af601913bd7fcfeee7886db375afcc9f908bd76c5e515083ec61a97245b0",
+    "THIRD_PARTY.txt": "e7c54febca28cbf4a6a8af862343158d5ef9f23d6d8768b7a3f8bcb93c312dad",
     "usb-guide-en.html": "20d88b344bba1896c6166d36170e09f2a0c54175e837e9971f3902c93f82e190",
     "usb-guide.html": "ec5bfbbfd1fdf68d3b01ee576e86a36513d48a81a497b661ff58d49008cf88c7",
     "vendor/blockly_compressed.js": "cc761aa447e0d4990e6f7a22a5e173d3a67d7d2775960ef10f80d647e6fe4841",

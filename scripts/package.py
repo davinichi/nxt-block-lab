@@ -29,7 +29,7 @@ web = [(p, p.relative_to(SOURCE/'out').as_posix()) for p in sorted((SOURCE/'out'
 write_zip(RELEASES / f'nbl-web-{VERSION}.zip', web)
 source = [(p, p.relative_to(ROOT).as_posix()) for p in entries()]
 source += [(p, p.relative_to(ROOT).as_posix()) for p in sorted((ROOT/'docs').rglob('*')) if p.is_file()]
-source += [(ROOT/name, name) for name in ('README.md', 'CHANGELOG.md', 'scripts/package.py', '.gitignore')]
+source += [(ROOT/name, name) for name in ('LICENSE.txt', 'README.md', 'CHANGELOG.md', 'scripts/package.py', '.gitignore')]
 write_zip(RELEASES / f'nbl-source-{VERSION}.zip', source)
 manifest = {'version': VERSION, 'provenance': json.loads((ROOT/'docs/PROVENANCE.json').read_text(encoding='utf-8')), 'web_files': {name: hashlib.sha256(p.read_bytes()).hexdigest() for p, name in web}}
 (RELEASES/'MANIFEST.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')

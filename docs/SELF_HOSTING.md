@@ -69,7 +69,7 @@ npm start
 - `SHA256SUMS.txt`：ZIPの照合用ハッシュ。
 - `MANIFEST.json`：公開ファイルごとのハッシュと元ソースのコミット。
 
-THIRD_PARTY.txt と vendor/LICENSE を保持してください。BlocklyはApache License 2.0です。NBLはLEGO非公式です。このセットによって独自コードに新しい利用許諾を付けるものではありません。第三者への再配布の条件は権利者に確認してください。
+THIRD_PARTY.txt と vendor/LICENSE を保持してください。BlocklyはApache License 2.0です。NBLはLEGO非公式です。独自コードは教育目的（有料授業を含む）で利用・改変・無償再配布できます。LICENSE.txtとlicense.htmlも保持してください。免責と例外を含む全文はルートのLICENSE.txtを参照してください。
 
 ## 参考
 
