@@ -92,3 +92,20 @@ test('parameter-only models stay out of variable flyout after creation and reloa
 test('legacy argument sample hides parameters without changing executable',()=>{
  const w=load('myblock'),before=compile(parse(w)).data;w.registerToolboxCategoryCallback=(key,cb)=>{w[key]=cb;};w.registerButtonCallback=()=>{};installStructureWorkspace(w,B);assert.ok(!JSON.stringify(w.VARIABLE(w)).includes('高さ'));assert.deepEqual(compile(parse(w)).data,before);w.dispose();
 });
+
+for(const type of ['variables_get','variables_set','math_change'])test('variable dropdown excludes argument-only names: '+type,()=>{
+ const w=new B.Workspace();saveMyBlock(w,B,{name:'Move',rows:[{name:'distance'},{name:'speed'}]});const counter=w.getVariableMap().createVariable('counter'),b=w.newBlock(type);b.setFieldValue(counter.getId(),'VAR');
+ const check=field=>{const options=field.getOptions(false);assert.ok(options.some(x=>x[0]==='counter'));assert.ok(!options.some(x=>['distance','speed'].includes(x[0])));assert.ok(options.some(x=>x[1]==='RENAME_VARIABLE_ID'));};check(b.getField('VAR'));
+ const copy=new B.Workspace();B.serialization.workspaces.load(B.serialization.workspaces.save(w),copy);check(copy.getBlockById(b.id).getField('VAR'));
+ const def=w.getTopBlocks(false).find(isDef=>isDef.type==='procedures_defnoreturn');saveMyBlock(w,B,{name:'Move',definitionId:def.id,rows:[{id:def.getVarModels()[0].getId(),name:'renamedDistance'},{name:'newArg'}]});assert.ok(!b.getField('VAR').getOptions(false).some(x=>['renamedDistance','newArg'].includes(x[0])));
+ copy.dispose();w.dispose();
+});
+test('legacy local variable argument keeps value but is absent from its dropdown',()=>{
+ const w=load('myblock'),before=compile(parse(w)).data,def=w.getTopBlocks(false).find(b=>b.type==='procedures_defnoreturn'),tone=def.getInputTargetBlock('STACK');tone.getInputTargetBlock('FREQUENCY').dispose();const old=w.newBlock('variables_get');old.setFieldValue(def.getVarModels()[0].getId(),'VAR');tone.getInput('FREQUENCY').connection.connect(old.outputConnection);
+ assert.ok(!old.getField('VAR').getOptions(false).some(x=>x[0].includes('高さ')));assert.deepEqual(compile(parse(w)).data,before);w.dispose();
+});
+
+test('flyout variable dropdown filters using target workspace arguments',()=>{
+ const w=new B.Workspace();const def=createMyBlock(w,{name:'Move',args:['distance']}),arg=def.getVarModels()[0],counter=w.getVariableMap().createVariable('counter');
+ const fly=new B.Workspace();Object.defineProperty(fly,'isFlyout',{value:true});fly.targetWorkspace=w;fly.getVariableMap().createVariable(arg.getName(),'',arg.getId());fly.getVariableMap().createVariable(counter.getName(),'',counter.getId());const b=fly.newBlock('variables_get');b.setFieldValue(counter.getId(),'VAR');const options=b.getField('VAR').getOptions(false);assert.ok(options.some(x=>x[0]==='counter'));assert.ok(!options.some(x=>x[0]==='distance'));fly.dispose();w.dispose();
+});

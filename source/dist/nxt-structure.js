@@ -2,7 +2,23 @@
 const colour='#ff4ccd',procColour='#d32f2f';
 const n=NUM=>({shadow:{type:'math_number',fields:{NUM}}});
 const block=(type,inputs,fields)=>({kind:'block',type,...(inputs?{inputs}:{}),...(fields?{fields}:{})});
+function argumentOnlyIds(workspace){
+ const ws=workspace.isFlyout?workspace.targetWorkspace:workspace;
+ if(!ws)return new Set();
+ const ids=new Set(ws.getTopBlocks(false).filter(isStructureDefinition).flatMap(d=>d.getVarModels().map(v=>v.getId())));
+ for(const b of ws.getAllBlocks(false))if(b.getField('VAR')&&!isStructureDefinition(b.getRootBlock()))for(const v of b.getVarModels?.()??[])ids.delete(v.getId());
+ return ids;
+}
 export function setupStructureBlocks(B){
+ const dropdown=B.FieldVariable.dropdownCreate;
+ B.FieldVariable.dropdownCreate=function(){
+  const ws=this.getSourceBlock()?.workspace,hidden=ws?argumentOnlyIds(ws):new Set();
+  const selectedHidden=hidden.has(this.getValue());
+  const options=dropdown.call(this).filter(([,id])=>!hidden.has(id)&&!(selectedHidden&&['RENAME_VARIABLE_ID','DELETE_VARIABLE_ID'].includes(id)));
+  return options.length?options:[['—','NXT_NO_VARIABLE']];
+ };
+ const select=B.FieldVariable.prototype.onItemSelected_;
+ B.FieldVariable.prototype.onItemSelected_=function(menu,item){if(item.getValue()==='NXT_NO_VARIABLE')return;return select.call(this,menu,item);};
  const definition=B.Blocks.procedures_defnoreturn,init=definition.init;
  definition.init=function(){init.call(this);this.setMutator(null);};
  const call=B.Blocks.procedures_callnoreturn,callInit=call.init;
@@ -27,9 +43,7 @@ export const structureToolbox={
 };
 export function installStructureWorkspace(workspace,B){
  workspace.registerToolboxCategoryCallback('VARIABLE',ws=>{
-  const parameters=new Set(ws.getTopBlocks(false).filter(isStructureDefinition).flatMap(d=>d.getVarModels().map(v=>v.getId())));
-  // Keep real global uses, including old projects that share a parameter model.
-  for(const b of ws.getAllBlocks(false))if(b.getField('VAR')&&!isStructureDefinition(b.getRootBlock()))for(const v of b.getVarModels?.()??[])parameters.delete(v.getId());
+  const parameters=argumentOnlyIds(ws);
   const map=ws.getVariableMap(),view=Object.create(map);
   view.getVariablesOfType=type=>map.getVariablesOfType(type).filter(v=>!parameters.has(v.getId()));
   const proxy=Object.create(ws);proxy.getVariableMap=()=>view;
