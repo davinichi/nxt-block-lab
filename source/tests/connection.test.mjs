@@ -17,3 +17,10 @@ test('NXT filenames enforce 15.3 and reject path traversal',()=>{assert.equal(fi
 test('CSV download closes file and strips reserved allocation after terminator',async()=>{const m=new Mock();m.file=[...new TextEncoder().encode('12.50\r\n-3.00\r\n'),0,...Array(120).fill(255)];const value=await m.readCsv('Measure.csv');assert.equal(new TextDecoder().decode(value),'12.50\r\n-3.00\r\n');assert.deepEqual(m.closed,[2]);assert(!m.calls.some(([op])=>[0x85,0x89,0x83].includes(op)));});
 test('CSV download refuses running program and invalid names before opening',async()=>{const m=new Mock({running:true});await assert.rejects(m.readCsv('Log.csv'),/実行中/);assert.deepEqual(m.calls.map(x=>x[0]),[0x11]);const n=new Mock();await assert.rejects(n.readCsv('../Log.csv'),/ログ名/);assert.equal(n.calls.length,0);});
 test('CSV download bounds length and closes on failure',async()=>{const m=new Mock();m.file=Array(32769).fill(1);await assert.rejects(m.readCsv('Log.csv'),/大きすぎ/);assert.deepEqual(m.closed,[2]);});
+
+test('transfer and readback preserve a file larger than 65535 bytes',async()=>{
+ const body=()=>Array.from({length:330},()=>({type:'tone',frequency:440,ms:1}));
+ const large=compile({main:body(),parallel:[body()]}).data;assert(large.length>65535);
+ const m=new Mock();assert.equal((await m.transfer(large,'Large.rxe')).verified,true);
+ const open=m.calls.find(([op])=>op===0x89)[1];assert.deepEqual(open.slice(20),u32(large.length));assert.deepEqual(m.file,[...large]);
+});

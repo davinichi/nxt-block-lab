@@ -34,7 +34,7 @@ export class RXE {
   finish(){
     // Appending FINCLUMP makes empty programs valid and is safe after a STOP or jump.
     const code=[...this.words,0x602a,0xffff,0xffff];
-    for(const {at,slot,name} of this.fixups){if(!this.labels.has(name))throw new Error(`Unknown label: ${name}`);const delta=this.labels.get(name)-at;if(delta< -32768||delta>32767)throw new Error('Branch exceeds signed word range');code[slot]=delta&65535;}
+    for(const {at,slot,name} of this.fixups){if(!this.labels.has(name))throw new Error(`Unknown label: ${name}`);const delta=this.labels.get(name)-at;if(delta< -32768||delta>32767)throw new Error('NXTの分岐距離の上限を超えています。繰り返しや条件分岐の中のブロックを減らしてください。');code[slot]=delta&65535;}
     const staticSize=align(this.staticBytes,4),dvCount=this.arrays.length+1;
     const dynamic=new Array(dvCount*10).fill(0);let end=dynamic.length;
     const putWord=(at,v)=>{dynamic[at]=v&255;dynamic[at+1]=(v>>>8)&255;};
@@ -46,7 +46,14 @@ export class RXE {
     offsets.sort((a,b)=>a.offset-b.offset);
     offsets.forEach((entry,i)=>putWord(entry.dv*10+8,offsets[i+1]?.dv??0xffff));
     const initialSize=staticSize+dynamic.length,defaultSize=this.defaults.length+dynamic.length;
-    if(this.records.length>16383||code.length>65535||initialSize+15*this.clumps.length>32768||this.clumps.length>255||defaultSize>65535)throw new Error('Program exceeds NXT memory limits');
+    // Firmware aligns the dataspace after clump bookkeeping to four bytes.
+    if(this.records.length>16383)throw new Error('NXTのデータ項目数の上限（16,383）を超えています。');
+    if(code.length>65535)throw new Error('NXTの命令領域の上限（65,535ワード）を超えています。');
+    if(initialSize+align(15*this.clumps.length,4)>32768)throw new Error('NXTの実行用メモリー（32 KB）が不足します。変数・リスト・ブロックを減らしてください。');
+    if(this.clumps.length>255||defaultSize>65535)throw new Error('NXT実行ファイル形式の上限を超えています。');
+    // cCmdReadFileHeader uses a 16-bit CurrOffset before the codespace.
+    const codeOffset=align(38+this.records.length*4+defaultSize,2)+4*this.clumps.length;
+    if(codeOffset>65535)throw new Error('NXTのデータ定義領域が大きすぎます。変数・リスト・ブロックを減らしてください。');
     const bytes=[...new TextEncoder().encode('MindstormsNXT'),0,0,5];
     [this.records.length,initialSize,staticSize,defaultSize,this.defaults.length,dynamic.length,offsets[0]?.dv??0,offsets.at(-1)?.dv??0,staticSize,this.clumps.length,code.length].forEach(v=>bytes.push(...word(v)));
     for(const r of this.records)bytes.push(r.type,r.flags,...word(r.descriptor));
