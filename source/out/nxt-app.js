@@ -48,7 +48,7 @@ $('undo').onclick=()=>workspace.undo(false);$('redo').onclick=()=>workspace.undo
 $('help').onclick=()=>{$('fileMenu').open=false;$('helpDialog').showModal();};$('closeHelp').onclick=()=>$('helpDialog').close();$('connection').onclick=()=>showConnection($('connectionPanel').hidden);
 $('connect').onclick=async()=>{busy=true;update();const usb=$('connectionType').value==='usb';feedback(usb?'USBケーブルでつないだNXTを選んでください。':'ペアリング済みのNXTのBluetoothシリアルポートを選んでください。');connection=usb?new NXTUSBConnection(onConnectionState):new NXTConnection(onConnectionState);try{const fw=await connection.connect();$('brickLabel').textContent=(usb?'USB':'Bluetooth')+' / NXT '+fw;feedback('NXTを確認しました。転送・照合で本体に保存できます。');}catch(e){feedback(e.name==='NotFoundError'?'接続先の選択をキャンセルしました。':e.message,true);}finally{busy=false;update();}$('autoMonitor').checked=false;};
 $('disconnect').onclick=async()=>{busy=true;update();await connection.close();feedback('切断しました。NXTの My Files → Software files から保存した名前を選んで実行してください。');busy=false;update();};
-async function transfer(run){if(busy)return;const b=check();if(!b)return;const name=fileName($('programName').value);busy=true;update();$('progress').hidden=false;$('progress').value=0;try{await connection.transfer(b.data,name,p=>{$('progress').value=p;feedback(p<70?`本体に保存しています… ${p}%`:p<100?'本体から読み戻して照合しています…':'照合が完了しました。');});if(run){await connection.start(name);feedback(`${name} を転送・照合し、実行を開始しました。`);}else feedback(`${name} の保存・照合が完了しました。切断後、本体だけで選んで実行できます。`);}catch(e){feedback('転送／実行に失敗しました：'+e.message,true);}finally{busy=false;update();}}
+async function transfer(run){if(busy)return;const b=check();if(!b)return;const name=fileName($('programName').value);busy=true;update();$('progress').hidden=false;$('progress').value=0;let phase='転送';try{await connection.transfer(b.data,name,p=>{$('progress').value=p;feedback(p<70?`本体に保存しています… ${p}%`:p<100?'本体から読み戻して照合しています…':'照合が完了しました。');});if(run){phase='実行開始';await connection.start(name);feedback(`${name} を転送・照合し、実行を開始しました。`);}else feedback(`${name} の保存・照合が完了しました。切断後、本体だけで選んで実行できます。`);}catch(e){feedback(phase+'に失敗しました：'+e.message,true);}finally{busy=false;update();}}
 $('transfer').onclick=()=>transfer(false);$('transferRun').onclick=()=>transfer(true);
 $('stopProgram').onclick=async()=>{busy=true;update();try{await connection.stop();feedback('プログラムと全モーターへ停止命令を送りました。');}catch(e){feedback('停止を確認できません。本体の戻るボタンで停止してください。 '+e.message,true);}finally{busy=false;update();}};
 $('downloadRxe').onclick=()=>{const b=check();if(b){download(b.data,fileName($('programName').value));feedback('.rxeを保存しました。本体へは「転送・照合」で保存してください。');}};
@@ -61,20 +61,20 @@ function connectionEnvironment(){
 $('connectionType').onchange=connectionEnvironment;connectionEnvironment();
 try{const saved=JSON.parse(localStorage.getItem(storage)||'null');if(saved?.format==='nxt-block-lab'&&saved.version===1)load(saved.workspace,saved.name,saved.projectName);else load(sample('tone'),'FirstSound');}catch{load(sample('tone'),'FirstSound');}
 new ResizeObserver(()=>Blockly.svgResize(workspace)).observe($('blocklyDiv'));
-window.nxtLab={workspace,compile:()=>compile(workspaceProgram(workspace)),getProject:project,version:'0.3.25',loadSample:name=>load(sample(name),name)};
+window.nxtLab={workspace,compile:()=>compile(workspaceProgram(workspace)),getProject:project,version:'0.3.26',loadSample:name=>load(sample(name),name)};
 
 $('exportCsv').onclick=async()=>{if(busy)return;busy=true;update();try{const name=$('csvName').value+'.csv';const data=await connection.readCsv(name);download(data,name,'text/csv');feedback(name+' を本体から保存しました。');}catch(e){feedback('CSVを取得できません：'+e.message,true);}finally{busy=false;update();}};
 
 const monitorPending=new Set();
-function resetMonitor(){monitorPending.clear();$('autoMonitor').checked=false;for(let i=0;i<4;i++)$('monitorKind'+i).value='current';for(let i=0;i<8;i++){$('monitorValue'+i).textContent='—';$('monitorDetail'+i).textContent='未取得';}$('monitorStatus').textContent='接続後、「今すぐ更新」で値を読み取ります。';}
+function resetMonitor(){monitorPending.clear();$('autoMonitor').checked=false;for(let i=0;i<4;i++)$('monitorKind'+i).value='current';for(let i=0;i<9;i++){$('monitorValue'+i).textContent='—';$('monitorDetail'+i).textContent='未取得';}$('monitorStatus').textContent='接続後、「今すぐ更新」で値を読み取ります。';}
 function monitorKinds(){return Array.from({length:4},(_,i)=>$('monitorKind'+i).value);}
 async function readMonitor(){
  if(busy||!connection.connected)return;monitorReading=true;busy=true;update();const kinds=monitorKinds();let errors=0;
  try{const running=await connection.isProgramRunning();
   if(!running&&monitorPending.size){const apply=kinds.map((kind,i)=>monitorPending.has(i)?kind:'current');try{await connection.configureMonitor(apply);monitorPending.clear();}catch(e){$('autoMonitor').checked=false;throw e;}}
-  for(let i=0;i<8;i++){
+  for(let i=0;i<9;i++){
    if(!connection.connected)break;
-   try{const result=i<4?await connection.readMonitorInput(i,monitorPending.has(i)?'current':kinds[i],running):i<7?await connection.readMonitorMotor(i-4):await connection.readMonitorBattery();if(connection.connected){$('monitorValue'+i).textContent=result.value;$('monitorDetail'+i).textContent=result.detail;}}
+   try{const result=i<4?await connection.readMonitorInput(i,monitorPending.has(i)?'current':kinds[i],running):i<7?await connection.readMonitorMotor(i-4):i===7?await connection.readMonitorBattery():await connection.readMonitorStorage();if(connection.connected){$('monitorValue'+i).textContent=result.value;$('monitorDetail'+i).textContent=result.detail;}}
    catch(e){errors++;if(connection.connected){$('monitorValue'+i).textContent='—';$('monitorDetail'+i).textContent=e.message;}}
   }
   if(connection.connected)$('monitorStatus').textContent=monitorPending.size?'センサー設定はプログラム停止後に適用します。':new Date().toLocaleTimeString('ja-JP')+' 更新'+(errors?'・取得できないポートがあります':'')+(running?'（プログラム実行中）':'');

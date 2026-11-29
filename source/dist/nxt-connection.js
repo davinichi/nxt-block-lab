@@ -59,6 +59,8 @@ export class NXTConnection{
   const value=(word(a,9)<<16)>>16;
   return {value:type===1&&mode===32?(value?'押されている (1)':'離れている (0)'):`${value}${mode===128?' %':''}`,detail:label+(mode===0?'・生値':mode===32?'・0/1':mode===128?'・百分率':`・モード ${mode}`)};
  }
+ async readFreeFlash(){const a=await this.command(0x9b);if(a.length!==30)throw Error('空き容量の応答が正しくありません。');return dword(a,26);}
+ async readMonitorStorage(){const bytes=await this.readFreeFlash();return {value:`${bytes.toLocaleString('en-US')} bytes`,detail:'本体の保存用メモリー空き容量（連続空き領域とは異なります）'};}
  async readMonitorBattery(){const a=await this.command(0x0b);if(a.length!==2)throw Error('電圧の応答が正しくありません。');return {value:`${(word(a,0)/1000).toFixed(2)} V`,detail:'NXT本体のバッテリー電圧'};}
  async readMonitorMotor(port){const a=await this.command(6,[port]);if(a.length!==22||a[0]!==port)throw Error('モーター応答が正しくありません。');return {value:`${dword(a,18)|0} °`,detail:`エンコーダー・出力設定 ${(a[1]<<24)>>24} %`};}
  async stop(){try{await this.command(1);}catch(e){if(e.status!==0xec)throw e;}for(let p=0;p<3;p++)await this.command(4,[p,0,2,0,0,0,...u32(0)]);}
@@ -76,14 +78,18 @@ export class NXTConnection{
   // Never interrupt a running robot or delete a program that might still be executing.
   try{const active=await this.command(0x11);if(active)throw Error('NXTでプログラムが実行中です。本体で停止してから転送してください。');}catch(e){if(e.status!==0xec)throw e;}
   try{await this.command(0x85,filenameBytes(name));}catch(e){if(e.status!==0x87)throw e;}
-  let h=null;
+  let h=null,stage='ファイル作成',written=0;
   try{
-   const opened=await this.command(0x89,[...filenameBytes(name),...u32(data.length)]);if(opened.length!==1)throw Error('ファイル作成応答が正しくありません。');h=opened[0];
-   for(let pos=0;pos<data.length;){const chunk=data.slice(pos,pos+58),r=await this.command(0x83,[h,...chunk]);if(r.length!==3||r[0]!==h||word(r,1)!==chunk.length)throw Error('書き込み量が一致しません。再転送してください。');pos+=chunk.length;progress(Math.round(pos/data.length*70));}
-   await this.command(0x84,[h]);h=null;
+   const opened=await this.command(0x89,[...filenameBytes(name),...u32(data.length)]);if(opened.length!==1)throw Error('ファイル作成応答が正しくありません。');h=opened[0];stage='書き込み';
+   for(let pos=0;pos<data.length;){const chunk=data.slice(pos,pos+58),r=await this.command(0x83,[h,...chunk]);if(r.length!==3||r[0]!==h||word(r,1)!==chunk.length)throw Error('書き込み量が一致しません。再転送してください。');pos+=chunk.length;written=pos;progress(Math.round(pos/data.length*70));}
+   stage='書き込み終了';await this.command(0x84,[h]);h=null;stage='読み戻し・照合';
    const openedRead=await this.command(0x80,filenameBytes(name));if(openedRead.length!==5)throw Error('読み戻し応答が正しくありません。');h=openedRead[0];if(dword(openedRead,1)!==data.length)throw Error('本体に保存したファイルの大きさが一致しません。');
    for(let pos=0;pos<data.length;){const n=Math.min(58,data.length-pos),r=await this.command(0x82,[h,...u16(n)]);if(r.length!==n+3||r[0]!==h||word(r,1)!==n)throw Error('読み戻し量が一致しません。');for(let i=0;i<n;i++)if(r[i+3]!==data[pos+i])throw Error('照合に失敗しました。実行せず、もう一度転送してください。');pos+=n;progress(70+Math.round(pos/data.length*29));}
    await this.command(0x84,[h]);h=null;progress(100);return {name,bytes:data.length,verified:true};
+  }catch(e){
+   let free=null;if(this.connected&&(e.status===0x82||e.status===0x89)){try{free=await this.readFreeFlash();}catch{}}
+   const details=`段階：${stage}／プログラム：${data.length} bytes／書き込み済み：${written} bytes`+(free===null?'':`／本体の空き容量：${free} bytes`)+(Number.isInteger(e.status)?`／NXTエラー：0x${e.status.toString(16)}`:'');
+   e.message+='（'+details+'）';e.transferDetails={stage,requestedBytes:data.length,writtenBytes:written,freeBytes:free};throw e;
   }finally{if(h!==null&&this.connected)try{await this.command(0x84,[h]);}catch{}}
  }
 }

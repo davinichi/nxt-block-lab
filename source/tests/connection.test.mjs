@@ -24,3 +24,17 @@ test('transfer and readback preserve a file larger than 65535 bytes',async()=>{
  const m=new Mock();assert.equal((await m.transfer(large,'Large.rxe')).verified,true);
  const open=m.calls.find(([op])=>op===0x89)[1];assert.deepEqual(open.slice(20),u32(large.length));assert.deepEqual(m.file,[...large]);
 });
+
+test('large allocation failure includes actual requested size and unsigned device free bytes',async()=>{
+ const m=new Mock();const base=m.command.bind(m);m.command=async(op,args=[])=>{if(op===0x89){assert.deepEqual(args.slice(20),[0x36,0x08,0x01,0]);throw new NXTError(0x82);}if(op===0x9b)return Uint8Array.from([...Array(26).fill(0),...u32(60000)]);return base(op,args);};
+ const large=new Uint8Array(67638);large.set(data);
+ await assert.rejects(m.transfer(large,'Large.rxe'),e=>{assert.equal(e.status,0x82);assert.deepEqual(e.transferDetails,{stage:'ファイル作成',requestedBytes:67638,writtenBytes:0,freeBytes:60000});assert.match(e.message,/60000 bytes/);return true;});assert.equal(m.file.length,0);
+});
+test('failed storage diagnostic preserves original error; partial transfer closes handle',async()=>{
+ const m=new Mock();const base=m.command.bind(m);m.command=async(op,args=[])=>{if(op===0x83&&m.file.length>=58)throw new NXTError(0x82);if(op===0x9b)throw Error('Unavailable');return base(op,args);};
+ await assert.rejects(m.transfer(data,'Test.rxe'),e=>{assert.equal(e.status,0x82);assert.equal(e.transferDetails.writtenBytes,58);assert.equal(e.transferDetails.freeBytes,null);return true;});assert.deepEqual(m.closed,[1]);
+});
+test('free flash is read-only, supports zero and values above 65535, rejects malformed replies',async()=>{
+ for(const n of [0,67638,120000,0xffffffff]){const m=new Mock();m.command=async(op,args=[])=>{assert.equal(op,0x9b);assert.deepEqual(args,[]);return Uint8Array.from([...Array(26).fill(0),...u32(n)]);};assert.equal(await m.readFreeFlash(),n);assert.equal((await m.readMonitorStorage()).value,n.toLocaleString('en-US')+' bytes');}
+ const m=new Mock();m.command=async()=>new Uint8Array(29);await assert.rejects(m.readFreeFlash(),/応答/);
+});

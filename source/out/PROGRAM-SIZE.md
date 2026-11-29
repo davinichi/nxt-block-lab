@@ -55,3 +55,19 @@ Runtime RAM (including aligned clump bookkeeping), 16,383 data items, 65,535 cod
 ### Large hardware sample
 
 Select the last sample: Large hardware test (B/C, light 3, ultrasonic 2). The RXE is 67,638 bytes. It executes 650 stop commands with progress display, shows sensor values, then runs motors B/C at 20% for about two seconds only while the ultrasonic reading is at least 20 and below 255 cm. It ends with 4 DONE and a tone. No CSV is recorded. First test with wheels raised, then in a clear driving area. Physical verification is pending.
+
+## 空き容量と転送エラーの確認（0.3.26）
+
+NXTへ接続して「接続・転送」→「ポートの接続機器と値」→「今すぐ更新」を押すと、「本体の空き容量」に保存用フラッシュの空きbytesを表示します。連続した空き領域の最大サイズとは異なります。自動更新は初期状態ではオフです。
+
+転送に失敗した場合は段階（ファイル作成・書き込み・書き込み終了・読み戻し照合）、プログラムのbytes、書き込み済みbytes、NXTエラー番号を表示します。容量不足（0x82）または連続領域不足（0x89）の場合は、本体の空き容量も取得して表示します。取得できなかった場合は元のエラーを残します。実行開始の失敗と転送失敗も区別します。
+
+67,638 bytesのサイズ指定が `36 08 01 00`（32ビット・下位バイト先）であること、65,535 bytes超の分割転送と全バイト照合を模擬接続で確認しています。現時点で転送サイズの切り詰めは確認されていません。実機の今回の失敗原因は未確定で、空き容量と失敗段階で切り分けます。不要ファイルの自動一括削除や本体の初期化は行いません。
+
+実装根拠：公開NXTファームウェアのc_comm.cのOPENWRITELINEARとDEVICEINFO、およびd_loader.cのdLoaderCreateFileHeader。
+https://github.com/dlech/nxt-firmware/blob/master/AT91SAM7S256/Source/c_comm.c
+https://github.com/dlech/nxt-firmware/blob/master/AT91SAM7S256/Source/d_loader.c
+
+### Free storage and transfer diagnostics (0.3.26)
+
+Connect the brick, open Connect / Transfer, and click Refresh now under Port devices and values. Free storage is shown in bytes; this does not measure the largest contiguous area. Transfer failures include the stage, requested/written byte counts and NXT status. Capacity errors also attempt a read-only DEVICEINFO query for free storage. A failed diagnostic query never replaces the original error. Program-start errors are distinguished from transfer errors. The reported physical failure is not yet diagnosed.
