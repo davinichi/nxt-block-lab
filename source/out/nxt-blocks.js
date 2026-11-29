@@ -24,6 +24,7 @@ export function setupBlocks(B){
   report('nxt_distance','超音波センサー ポート %1 の距離（cm）',[sensorPort()],'Number','NXT超音波センサー用。通信に失敗すると全停止して終了します。'),
   report('nxt_distance_compare','超音波センサー ポート %1 の距離 %2 %3 cm',[sensorPort(),compareField(),input('VALUE')],'Boolean','距離としきい値を比較します。'),
   report('nxt_encoder_compare','モーター %1 の回転角度 %2 %3 度',[drop('PORT',[['B','2'],['C','4'],['A','1']]),compareField(),input('VALUE')],'Boolean','エンコーダの累積角度。逆回転は負の値です。'),
+  {...statement('ev3_ramp','加減速を %1 にする 加速 %2 秒 減速 %3 秒',[drop('MODE',[['台形','trapezoid'],['S字','scurve'],['なし','off']]),input('UP'),input('DOWN')]),tooltip:'モーター・動き共通の設定。後続の角度・回転数・時間指定、前後進・旋回に適用。加速・減速は各0〜10秒。回し続ける・即時停止は対象外。S字は滑らかな速度曲線です。短い動作では最高速度を下げ、角度指定では停止位置を優先します。'},
   ...motors,
   ...['run','angle','rotation','time'].map(action=>({...statement('nxt_motor_sync_'+action,'同期モーター %1 '+({run:'を速さ %2 ％で回し続ける',angle:'速さ %2 ％で %3 度回す',rotation:'速さ %2 ％で %3 回転する',time:'速さ %2 ％で %3 秒動かす'}[action]),[drop('PORTS',pair),input('SPEED'),...(action==='run'?[]:[input({angle:'DEGREES',rotation:'ROTATIONS',time:'SECONDS'}[action])])]),tooltip:'NXT標準の2モーター同期。同じ方向・同じ回転量になるよう補正します。負の速さで逆転。専用の標準PIDを使用し、通常ブロックの設定は保存します。別の同期ペアに切り替えると前のペアは停止します。'})),
   {...statement('nxt_motor_control','モーター %1 の制御を %2 にする',[drop('PORTS',[...ports,['すべて','7']]),drop('MODE',[['標準（速度制御）','standard'],['PID調整（速度制御）','pid'],['パワー指定（補正なし）','power']])]),tooltip:'選んだモーターを停止してから方式を変更します。設定だけでは回りません。PID調整の初期値はP3・I1・D1。後続のモーターブロックに適用します。'},
@@ -112,6 +113,7 @@ for(const type of ['controls_repeat_ext','ev3_forever','ev3_wait_until','ev3_wai
  ]};
  toolbox.contents.find(g=>g.name==='演算').colour='#00b84a';toolbox.contents.find(g=>g.name==='演算').contents=mathContents;
  const motorGroup=toolbox.contents.find(g=>g.name==='モーター');motorGroup.contents.unshift({kind:'label',text:'2モーター同期（NXT標準）'},...['run','angle','rotation','time'].map(action=>b('nxt_motor_sync_'+action,{SPEED:n(30),...(action==='run'?{}:{[{angle:'DEGREES',rotation:'ROTATIONS',time:'SECONDS'}[action]]:n(action==='angle'?360:1)})})),{kind:'label',text:'個別制御（従来の動作）'});motorGroup.contents.push({kind:'label',text:'標準・PID・パワーの比較'},...toolbox.contents.find(g=>g.name==='モーター調整').contents);
+ for(const name of ['モーター','動き'])toolbox.contents.find(g=>g.name===name).contents.unshift({kind:'label',text:'加速・減速（モーター・動き共通）'},b('ev3_ramp',{UP:n(.5),DOWN:n(.5)}));
  toolbox.contents=toolbox.contents.filter(g=>g.name!=='モーター調整');
  toolbox.contents.find(g=>g.name==='制御').contents=toolbox.contents.find(g=>g.name==='制御').contents.filter(b=>b.type!=='ev3_start');
  toolbox.contents.push({kind:'category',name:'スタート',colour:'#d3a238',contents:[b('ev3_start')]},...extras,structureToolbox.procedures,structureToolbox.arguments);
@@ -143,6 +145,7 @@ export function workspaceProgram(workspace){
  if(/^nxt_motor_(single|pair)_/.test(b.type)){const action=b.type.split('_').at(-1);out.push({type:{run:'motorRun',angle:'motor',rotation:'motorRotations',time:'motorTimed'}[action],ports:Number(f('PORTS')),speed:v('SPEED'),...(action==='angle'?{degrees:v('DEGREES')}:action==='rotation'?{rotations:v('ROTATIONS')}:action==='time'?{seconds:v('SECONDS')}:{})});continue;}
  switch(b.type){
   case 'ev3_pid_reset':out.push({type:'pidReset',name:f('NAME')});break;
+  case 'ev3_ramp':out.push({type:'ramp',mode:f('MODE'),upSeconds:v('UP'),downSeconds:v('DOWN')});break;
   case 'nxt_motor_control':out.push({type:'motorControl',ports:Number(f('PORTS')),mode:f('MODE'),p:3,i:1,d:1});break;
   case 'nxt_motor_pid':out.push({type:'motorControl',ports:Number(f('PORTS')),mode:'pid',p:Number(f('P')),i:Number(f('I')),d:Number(f('D'))});break;
   case 'ev3_motor_power':out.push({type:'motorPower',ports:Number(f('PORTS')),power:v('POWER')});break;
@@ -217,6 +220,12 @@ export function sample(name){
   return {variables:ids.map(variable),blocks:{languageVersion:0,blocks:[{type:'ev3_start',x:40,y:40,next:{block:link(steps)}}]}};
  }
  let steps=[];
+ if(name==='ramp'||name==='movementRamp'){
+  const setting=mode=>({type:'ev3_ramp',fields:{MODE:mode},inputs:{UP:n(1),DOWN:n(1)}});
+  const motion=name==='ramp'?()=>[{type:'nxt_motor_single_rotation',fields:{PORTS:'2'},inputs:{SPEED:n(30),ROTATIONS:n(2)}}]:()=>[{type:'nxt_drive_forward',inputs:{SPEED:n(30),CM:n(30)}},{type:'nxt_spin_right',inputs:{SPEED:n(30),ANGLE:n(90)}}];
+  steps=[...(name==='movementRamp'?[{type:'nxt_movement_setup',fields:{LEFT_PORT:'2',RIGHT_PORT:'4'}},{type:'nxt_wheel',fields:{DIAMETER:56}},{type:'nxt_tread',fields:{TREAD:112}}]:[]),setting('trapezoid'),...motion(),{type:'ev3_wait_seconds',inputs:{SECONDS:n(1)}},setting('scurve'),...motion(),setting('off'),stop];
+ }
+
  if(['compareStandard','comparePid','comparePower'].includes(name)){
   const config=name==='comparePid'?{type:'nxt_motor_pid',fields:{PORTS:'2',P:2,I:1,D:0}}:{type:'nxt_motor_control',fields:{PORTS:'2',MODE:name==='comparePower'?'power':'standard'}};
   steps=[config,...[15,25,-15].flatMap(speed=>[{type:'nxt_motor_single_time',fields:{PORTS:'2'},inputs:{SPEED:n(speed),SECONDS:n(3)}},{type:'ev3_wait_seconds',inputs:{SECONDS:n(1)}}]),{type:'nxt_motor_control',fields:{PORTS:'2',MODE:'standard'}},stop];

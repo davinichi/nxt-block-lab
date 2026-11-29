@@ -1,3 +1,4 @@
+import {finiteRamp,emitRamp} from './nxt-ramp.js';
 import {specializePorts} from './nxt-optimize.js';
 import {RXE,OP} from './nxt-rxe.js';
 // EBL-style intermediate program -> standard NXT RXE. Compilation is entirely local.
@@ -11,13 +12,15 @@ export function compile(program){
  const events=program.events??[];if(!Array.isArray(events)||events.length>31)throw Error('イベントは31個までです。');
  const parallel=program.parallel??[];if(!Array.isArray(parallel)||parallel.some(x=>!Array.isArray(x)))throw Error('プログラム形式が正しくありません。');
  if(!events.length&&!parallel.length)program=specializePorts(program);
- let hasTank=false;const syncPairs=new Set();const findSync=x=>{if(!x||typeof x!=='object')return;if(x.type==='motorSync')syncPairs.add(x.ports);if(x.type==='motorTank'||x.type==='tank'||x.type==='motorDistance'||(x.type==='motorSync'&&x.speedRegulated))hasTank=true;for(const v of Object.values(x))if(v&&typeof v==='object')findSync(v);};findSync(program);if(hasTank&&events.length>30)throw Error('左右の速度制御を使う場合、イベントは30個までです。');
+ let hasRamp=false;const findRamp=x=>{if(!x||typeof x!=='object')return;if(x.type==='ramp')hasRamp=true;for(const v of Object.values(x))if(v&&typeof v==='object')findRamp(v);};findRamp(program);
+ let hasTank=false;const syncPairs=new Set();const findSync=x=>{if(!x||typeof x!=='object')return;if(x.type==='motorSync'){syncPairs.add(x.ports);if(hasRamp&&x.action!=='run')hasTank=true;}if(x.type==='motorTank'||x.type==='tank'||x.type==='motorDistance'||(x.type==='motorSync'&&x.speedRegulated))hasTank=true;for(const v of Object.values(x))if(v&&typeof v==='object')findSync(v);};findSync(program);if(hasTank&&events.length>30)throw Error('左右の速度制御を使う場合、イベントは30個までです。');
  if(1+parallel.length+events.length+(hasTank?1:0)>32)throw Error('スタートとイベントは合計32個までです（左右速度比の補正を使う場合は31個）。');
  const a=new RXE(),vars=new Map(),sensors=new Map();let serial=0,nodes=0;
  const fresh=p=>p+'_'+serial++,c=(x,t='s32')=>a.constant(x,t),temp=(t='float')=>a.scalar(t),zero=c(0),one=c(1);
  const remaining=parallel.length?a.scalar('u8',parallel.length+1):null,finishMutex=parallel.length?a.scalar('mutex',0xffffffff):null;
  const variable=name=>{if(typeof name!=='string'||!name)throw Error('変数名がありません。');if(!vars.has(name))vars.set(name,temp());return vars.get(name);};
  const move=(dest,src)=>a.emit(OP.MOV,dest,src);
+ const ramp=hasRamp?{mode:temp('u8'),up:temp(),down:temp(),mutex:a.scalar('mutex',0xffffffff)}:null;
  const controls=[0,1,2].map(()=>({mode:temp('u8'),stop:temp('u8'),gains:[96,32,32].map(v=>a.scalar('u8',v))}));
  const portList=mask=>{if(!Number.isInteger(mask)||mask<1||mask>7)throw Error('NXTのモーターはA・B・Cから選んでください。');return [0,1,2].filter(p=>mask&(1<<p));};
  const syncMask=temp('u8'),syncRunMask=temp('u8'),syncRunSpeed=temp('s8');
@@ -142,7 +145,14 @@ export function compile(program){
   a.setOutput(c(p,'u8'),[[1,mode],[2,value],[5,limit],[6,c(32,'u8')],[8,reg],[10,controls[p].gains[0]],[11,controls[p].gains[1]],[12,controls[p].gains[2]],[0,c(limit===zero?23:31,'u8')]]);
  }return value;}
  function finishMotor(mask){for(const p of portList(mask)){const coast=fresh('coast'),done=fresh('stopped');a.branch('!=',controls[p].stop,zero,coast);stop(1<<p);a.jump(done);a.label(coast);stop(1<<p,true);a.label(done);}}
- function chain(list,depth=0){if(depth>30)throw Error('ブロックの入れ子が深すぎます。');if(!Array.isArray(list))throw Error('命令の並びが正しくありません。');for(const s of list){switch(s.type){
+ function chain(list,depth=0){if(depth>30)throw Error('ブロックの入れ子が深すぎます。');if(!Array.isArray(list))throw Error('命令の並びが正しくありません。');for(const s of list){
+  if(ramp&&finiteRamp(s)&&!s.rampBypass){
+   const legacy=fresh('ramp_disabled'),done=fresh('ramp_complete'),config={mode:temp('u8'),up:temp(),down:temp()};a.emit(OP.ACQUIRE,ramp.mutex);for(const k of ['mode','up','down'])move(config[k],ramp[k]);a.emit(OP.RELEASE,ramp.mutex);a.branch('==',config.mode,zero,legacy);
+   emitRamp(s,{a,c,temp,fresh,move,zero,one,checked,portList,controls,ramp:config,motorTank,tank,releaseSync,rawStop,finishMotor,fail});a.jump(done);a.label(legacy);chain([{...s,rampBypass:true}],depth+1);a.label(done);continue;
+  }
+  switch(s.type){
+  case 'ramp':{if(!['off','trapezoid','scurve'].includes(s.mode))throw Error('加減速方式を選んでください。');const up=checked(s.upSeconds,0,10,'加速時間（秒）'),down=checked(s.downSeconds,0,10,'減速時間（秒）');a.emit(OP.ACQUIRE,ramp.mutex);a.emit(OP.MUL,ramp.up,up,c(1000));a.emit(OP.MUL,ramp.down,down,c(1000));move(ramp.mode,c({off:0,trapezoid:1,scurve:2}[s.mode]));a.emit(OP.RELEASE,ramp.mutex);break;}
+
   case 'broadcast':{const ids=receivers(s.message),targets=ids.map(i=>{const state=eventStates[i],target=temp('u32');a.branch('>=',state.requested,c(1000000000),fail);a.emit(OP.ADD,state.requested,state.requested,one);move(target,state.requested);return target;});if(s.wait&&ids.length){const loop=fresh('message_wait');a.label(loop);a.wait(c(10,'u32'));ids.forEach((id,i)=>a.branch('<',eventStates[id].completed,targets[i],loop));}break;}
   case 'pidReset':{const p=pidState(s.name);for(const x of Object.values(p))move(x,zero);break;}
   case 'procedureReturn':if(!returnLabels.length)throw Error('マイブロックの定義外では終了できません。');a.jump(returnLabels.at(-1));break;

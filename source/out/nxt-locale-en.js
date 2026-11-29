@@ -295,3 +295,13 @@ Object.assign(T,{
 });
 
 Object.assign(T,{'Prim_School_2（授業用）':'Prim_School_2 (classroom)','授業用サンプル Prim_School_2 を開きました。左B・右C、タイヤ直径56mm・トレッド105mm。マイブロックを組み合わせて使います。':'Opened Prim_School_2. Left B / right C, 56 mm wheels, 105 mm track. Combine its My Blocks to build your program.'});
+
+Object.assign(T,{
+ '加減速を %1 にする 加速 %2 秒 減速 %3 秒':'Set acceleration profile %1 ramp up %2 s ramp down %3 s',
+ '加速・減速（モーター・動き共通）':'Acceleration / deceleration (motors and movement)',
+ '台形':'Trapezoid','S字':'S-curve','なし':'Off',
+ 'モーター・動き共通の設定。後続の角度・回転数・時間指定、前後進・旋回に適用。加速・減速は各0〜10秒。回し続ける・即時停止は対象外。S字は滑らかな速度曲線です。短い動作では最高速度を下げ、角度指定では停止位置を優先します。':'Shared motor and movement setting. Applies to subsequent finite angle, rotation, time, distance and turn commands. Ramp up/down: 0–10 s each. Continuous motion and immediate stops are excluded. S-curve uses smoothstep. Short timed moves lower the peak speed; angle commands prioritize the target position.',
+ '台形・S字の比較':'Compare trapezoid / S-curve','動きの加減速':'Movement acceleration',
+ '加速・減速の使い方':'Using acceleration and deceleration',
+ 'モーターと動きにある共通設定ブロックで、台形・S字・なしと加速・減速時間を選べます。角度・回転数・時間・距離・旋回に適用し、回し続ける・即時停止には適用しません。':'Choose trapezoid, S-curve or off and ramp times using the shared block in Motors or Movement. Applies to finite angle, rotation, time, distance and turn commands, excluding continuous motion and immediate stop.'
+});
