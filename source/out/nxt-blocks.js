@@ -187,6 +187,19 @@ export function sample(name){
  const n=NUM=>({shadow:{type:'math_number',fields:{NUM}}}),sensor=(kind,port)=>({block:{type:{touch:'nxt_touch_value',light:'nxt_light',distance:'nxt_distance'}[kind]||'nxt_sensor',fields:{PORT:String(port),...(kind==='light'?{MODE:kind}:['touch','distance'].includes(kind)?{}:{KIND:kind})}}});
  const run=(speed=25)=>({type:'ev3_motor_l_run',fields:{PORTS:'6'},inputs:{SPEED:n(speed)}}),stop={type:'ev3_stop'};
  const link=steps=>{for(let i=steps.length-2;i>=0;i--)steps[i].next={block:steps[i+1]};return steps[0];};
+ if(name==='linePid'){
+  // Evaluate the stateful PID once per cycle, then reuse its bounded output.
+  const ids=['BaseSpeed','TargetLight','Kp','Ki','Kd','Correction'];
+  const variable=name=>({id:'linePid_'+name,name,type:''});
+  const get=name=>({block:{type:'variables_get',fields:{VAR:{id:'linePid_'+name}}}});
+  const set=(name,value)=>({type:'variables_set',fields:{VAR:{id:'linePid_'+name}},inputs:{VALUE:value}});
+  const calc=(op,a,b)=>({block:{type:'ev3_op_'+op,inputs:{A:a,B:b}}});
+  const pid={block:{type:'ev3_pid',fields:{NAME:'LinePID'},inputs:{TARGET:get('TargetLight'),MEASURED:sensor('light',3),KP:get('Kp'),KI:get('Ki'),KD:get('Kd')}}};
+  const correction={block:{type:'ev3_data_clamp',inputs:{A:pid,LOW:n(-20),HIGH:n(20)}}};
+  const body=link([set('Correction',correction),{type:'ev3_tank',inputs:{LEFT_SPEED:calc('sub',get('BaseSpeed'),get('Correction')),RIGHT_SPEED:calc('add',get('BaseSpeed'),get('Correction'))}},{type:'ev3_wait_seconds',inputs:{SECONDS:n(.02)}}]);
+  const steps=[{type:'nxt_motor_control',fields:{PORTS:'6',MODE:'standard'}},...Object.entries({BaseSpeed:25,TargetLight:45,Kp:.6,Ki:.02,Kd:.01}).map(([name,value])=>set(name,n(value))),{type:'ev3_pid_reset',fields:{NAME:'LinePID'}},{type:'nxt_timer_reset'},{type:'controls_whileUntil',fields:{MODE:'UNTIL'},inputs:{BOOL:{block:{type:'ev3_op_gte',inputs:{A:{block:{type:'nxt_timer'}},B:n(20)}}},DO:{block:body}}},stop];
+  return {variables:ids.map(variable),blocks:{languageVersion:0,blocks:[{type:'ev3_start',x:40,y:40,next:{block:link(steps)}}]}};
+ }
  let steps=[];
  if(['compareStandard','comparePid','comparePower'].includes(name)){
   const config=name==='comparePid'?{type:'nxt_motor_pid',fields:{PORTS:'2',P:2,I:1,D:0}}:{type:'nxt_motor_control',fields:{PORTS:'2',MODE:name==='comparePower'?'power':'standard'}};

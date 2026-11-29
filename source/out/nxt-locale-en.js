@@ -276,3 +276,4 @@ T["PIDの意味・3つの方式の使い分け"]="PID explained: choosing betwee
 T["「今すぐ更新」で値を読み取ります。未設定のセンサーは種類を選んでから押してください。自動更新はチェックした場合だけ行います。"]="Press Refresh now to read values. For an unconfigured sensor, select its type first. Auto refresh runs only when checked.";
 T["接続後、「今すぐ更新」で値を読み取ります。"]="After connecting, press Refresh now to read values.";
 T["「今すぐ更新」で設定して読み取ります"]="Press Refresh now to configure and read.";
+Object.assign(T,{"PIDでライントレース（光・3番）": "PID line following (light, port 3)", "PIDライントレースの使い方": "PID line-following guide", "PIDライントレース：左B・右C、光センサー3番。白黒の中間値をTargetLightに設定。20秒で停止します。係数は試験値です。「教員・指導者用」の使い方をご覧ください。": "PID line following: left B, right C, light sensor port 3. Set TargetLight halfway between measured black and white. Stops after 20 seconds. Gains are trial values; see the guide in Teacher tools."});

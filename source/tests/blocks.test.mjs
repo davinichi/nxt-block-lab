@@ -3,7 +3,7 @@ import {setupBlocks,sample,workspaceProgram} from '../dist/nxt-blocks.js';import
 const dom=new JSDOM('<!doctype html><html><body></body></html>',{runScripts:'outside-only'}),context=dom.getInternalVMContext();
 for(const f of ['blockly_compressed.js','blocks_compressed.js','ja.js'])vm.runInContext(fs.readFileSync(new URL('../out/vendor/'+f,import.meta.url),'utf8'),context);
 const B=context.Blockly;const palette=setupBlocks(B);
-for(const name of ['battery','parallelEvents','movementSync','sync','tone','move','touch','distance','line','empty','compareStandard','comparePid','comparePower','myblock','movement','screen','data','record','event'])test('Blockly sample '+name+' compiles and survives save/load',()=>{const w=new B.Workspace();B.serialization.workspaces.load(sample(name),w);const p=workspaceProgram(w),data=compile(p).data;assert(data.length>38);const saved=B.serialization.workspaces.save(w),copy=new B.Workspace();B.serialization.workspaces.load(saved,copy);assert.deepEqual(compile(workspaceProgram(copy)).data,data);w.dispose();copy.dispose();});
+for(const name of ['battery','parallelEvents','movementSync','sync','tone','move','touch','distance','line','linePid','empty','compareStandard','comparePid','comparePower','myblock','movement','screen','data','record','event'])test('Blockly sample '+name+' compiles and survives save/load',()=>{const w=new B.Workspace();B.serialization.workspaces.load(sample(name),w);const p=workspaceProgram(w),data=compile(p).data;assert(data.length>38);const saved=B.serialization.workspaces.save(w),copy=new B.Workspace();B.serialization.workspaces.load(saved,copy);assert.deepEqual(compile(workspaceProgram(copy)).data,data);w.dispose();copy.dispose();});
 test('detached incomplete blocks are preserved but excluded from the executable',()=>{
  const w=new B.Workspace();B.serialization.workspaces.load(sample('tone'),w);const original=compile(workspaceProgram(w)).data;
  w.newBlock('math_number');const motor=w.newBlock('nxt_motor_single_run');const sensor=w.newBlock('nxt_light');motor.getInput('SPEED').connection.connect(sensor.outputConnection);w.newBlock('ev3_wait_seconds');
@@ -60,4 +60,15 @@ test('fixed arithmetic blocks generate their displayed operator',()=>{
 test('myblock return is scoped and compiles through Blockly',()=>{
  const w=new B.Workspace();B.serialization.workspaces.load(sample('myblock'),w);const def=w.getTopBlocks(false).find(b=>b.type==='procedures_defnoreturn');def.getInputTargetBlock('STACK').dispose();const ret=w.newBlock('ev3_myblock_return');def.getInput('STACK').connection.connect(ret.previousConnection);const p=workspaceProgram(w);assert(p.main.some(s=>s.type==='procedureBody'));assert(compile(p).bytes>0);
  ret.unplug();const start=w.getTopBlocks(false).find(b=>b.type==='ev3_start');start.getNextBlock().dispose();start.nextConnection.connect(ret.previousConnection);assert.throws(()=>workspaceProgram(w),/定義内/);w.dispose();
+});
+import {run as runPidSample} from './extras-vm.mjs';
+test('PID line sample corrects both sides, bounds output and stops after 20 seconds',()=>{
+ for(const measured of [20,45,70]){
+  const w=new B.Workspace();B.serialization.workspaces.load(sample('linePid'),w);const p=workspaceProgram(w);
+  const result=runPidSample(p,{sensor:()=>measured,stepBudget:2000000});
+  const left=result.events.find(e=>e.port===1&&e.run&&e.speed>0),right=result.events.find(e=>e.port===2&&e.run&&e.speed>0);
+  assert(left&&right);if(measured<45)assert(left.speed<right.speed);else if(measured>45)assert(left.speed>right.speed);else assert.equal(left.speed,right.speed);
+  assert(result.events.every(e=>Math.abs(e.speed)<=100));assert(result.motors.every(m=>!m.run));assert(result.tick>=20000&&result.tick<21000);
+  assert(compile(p).bytes<50000);w.dispose();
+ }
 });
