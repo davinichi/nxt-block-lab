@@ -63,7 +63,7 @@ export class NXTConnection{
  async readMonitorStorage(){const bytes=await this.readFreeFlash();return {value:`${bytes.toLocaleString('en-US')} bytes`,detail:'本体の保存用メモリー空き容量（連続空き領域とは異なります）'};}
  async readMonitorBattery(){const a=await this.command(0x0b);if(a.length!==2)throw Error('電圧の応答が正しくありません。');return {value:`${(word(a,0)/1000).toFixed(2)} V`,detail:'NXT本体のバッテリー電圧'};}
  async readMonitorMotor(port){const a=await this.command(6,[port]);if(a.length!==22||a[0]!==port)throw Error('モーター応答が正しくありません。');return {value:`${dword(a,18)|0} °`,detail:`エンコーダー・出力設定 ${(a[1]<<24)>>24} %`};}
- async stop(){try{await this.command(1);}catch(e){if(e.status!==0xec)throw e;}for(let p=0;p<3;p++)await this.command(4,[p,0,2,0,0,0,...u32(0)]);}
+ async stop(){try{await this.command(1);}catch(e){if(e.status!==0xec)throw e;}for(let p=0;p<3;p++)await this.command(4,[p,0,3,0,0,32,...u32(0)]);}
  async start(name){await this.command(0,filenameBytes(name));}
  async readCsv(name){
   if(!/^[A-Za-z0-9_-]{1,15}\.csv$/.test(name))throw Error('ログ名は半角英数字・ハイフン・アンダースコアで1〜15文字にしてください。');

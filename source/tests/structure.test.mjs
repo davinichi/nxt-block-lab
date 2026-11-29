@@ -67,3 +67,8 @@ test('argument rename is local to its definition even when names are shared',()=
  const other=createMyBlock(w,{name:'other',args:['高さ']});const id=def.getVarModels()[0].getId();
  saveMyBlock(w,B,{name:'edited',definitionId:def.id,rows:[{id,name:'周波数'}]});assert.equal(other.getProcedureDef()[1][0],'高さ');w.dispose();
 });
+
+test('argument is an EBL-style name-only non-editable serializable label',()=>{
+ const w=load('myblock'),arg=w.getAllBlocks(false).find(b=>b.type==='nxt_argument');assert.equal(arg.getField('NAME').EDITABLE,false);assert.equal(arg.toString(),'高さ');assert.equal(w.getAllBlocks(false).find(b=>b.type==='procedures_callnoreturn').getInputsInline(),true);
+ const copy=new B.Workspace();B.serialization.workspaces.load(B.serialization.workspaces.save(w),copy);assert.equal(copy.getBlockById(arg.id).getFieldValue('NAME'),'高さ');assert.deepEqual(execute(parse(copy)),execute(parse(w)));copy.dispose();w.dispose();
+});

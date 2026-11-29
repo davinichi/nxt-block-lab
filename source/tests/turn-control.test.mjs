@@ -36,7 +36,7 @@ for(const ratio of [-50,50])for(const speed of [-40,40])test(`pivot explicitly b
  const r=run([{type:'motorSync',action:'time',ports:6,speed:30,seconds:.1},{type:'motorSync',action:'angle',ports:6,speed,degrees:180,turnRatio:ratio}]);
  const start=r.events.find(e=>e.port===moving&&e.run&&e.reg===1);assert(start);
  const heldCommands=r.events.filter(e=>e.port===held&&e.tick>=start.tick);
- assert(heldCommands.every(e=>!e.run&&e.speed===0&&e.mode===2));
- assert(r.events.some(e=>e.port===held&&e.tick<start.tick&&!e.run&&e.mode===2));
+ assert(heldCommands.every(e=>!e.run&&e.speed===0&&e.mode===3));
+ assert(r.events.some(e=>e.port===held&&e.tick<start.tick&&!e.run&&e.mode===3));
  assert.equal(r.motors[held].distance,30);assert.equal(r.halted,'FINCLUMP');
 });

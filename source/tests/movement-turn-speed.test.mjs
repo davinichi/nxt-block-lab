@@ -8,7 +8,7 @@ for(const ports of [3,5,6])for(const ratio of [-100,100,-50,50])for(const speed 
  const initial=r.events.filter(e=>e.flags===23&&e.run);assert.equal(initial.length,pivot?1:2);
  for(const e of initial){assert.equal(e.reg,1);assert.deepEqual(e.pid,[96,32,32]);assert.equal(e.speed,e.port===ps[leader]?speed:-speed);}
  const progress=(r.motors[ps[leader]].rotation-r.motors[ps[1-leader]].rotation)*Math.sign(speed),target=pivot?180:360;assert(progress>=target&&progress<target+5);
- if(pivot){assert.equal(r.motors[ps[1-leader]].distance,0);assert(r.events.filter(e=>e.port===ps[1-leader]).every(e=>!e.run&&e.mode===2));}
+ if(pivot){assert.equal(r.motors[ps[1-leader]].distance,0);assert(r.events.filter(e=>e.port===ps[1-leader]).every(e=>!e.run&&e.mode===3));}
  assert(r.events.filter(e=>e.run).every(e=>e.reg===1));const updates=r.events.filter(e=>e.flags===2&&e.run);assert(updates.some(e=>Math.abs(e.speed)<=17));assert(updates.every(e=>Math.abs(e.speed)<=50));assert(r.motors.every(m=>!m.run));
 });
 for(const ratio of [-100,100,-50,50])test(`turn correction retains heading and deceleration with motor imbalance ${ratio}`,()=>{

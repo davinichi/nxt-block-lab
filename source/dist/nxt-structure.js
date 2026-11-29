@@ -5,6 +5,8 @@ const block=(type,inputs,fields)=>({kind:'block',type,...(inputs?{inputs}:{}),..
 export function setupStructureBlocks(B){
  const definition=B.Blocks.procedures_defnoreturn,init=definition.init;
  definition.init=function(){init.call(this);this.setMutator(null);};
+ const call=B.Blocks.procedures_callnoreturn,callInit=call.init;
+ call.init=function(){callInit.call(this);this.setColour(procColour);this.setInputsInline(true);};
  const input=name=>({type:'input_value',name,check:'Number'}),ports=[['B','2'],['C','4'],['A','1']];
  const statement=(type,message0,args0)=>({type,message0,args0,previousStatement:null,nextStatement:null,inputsInline:true,colour});
  B.defineBlocksWithJsonArray([
@@ -15,7 +17,7 @@ export function setupStructureBlocks(B){
   ...['forward','backward'].map(dir=>({...statement('nxt_drive_'+dir,'速さ %1 ％で %2 cm '+(dir==='forward'?'前に進む':'後ろに下がる'),[input('SPEED'),input('CM')]),tooltip:'左右モーター・タイヤ直径を設定。距離は0以上。各輪の標準速度制御とエンコーダー補正で直進します。各輪が指定距離で停止します。負の速さでは進む向きが逆になります。'})),
   ...['spin','pivot'].flatMap(kind=>['right','left'].map(dir=>({...statement('nxt_'+kind+'_'+dir,'速さ %1 ％で '+(dir==='right'?'右':'左')+'に %2 度'+(kind==='spin'?'スピンターン':'ピボットターン'),[input('SPEED'),input('ANGLE')]),tooltip:'タイヤ直径・トレッドを設定。角度は0以上。スピンは両輪を逆向き、ピボットは片輪だけ回します。各輪の標準速度制御とエンコーダー補正を使います。ピボットは片輪をブレーキ停止します。車体の滑りによる角度誤差は補正しません。'}))),
   statement('nxt_movement_stop','停止',[]),
-  {type:'nxt_argument',message0:'引数 %1',args0:[{type:'field_input',name:'NAME',text:'値'}],output:'Number',colour:procColour,tooltip:'この引数を持つマイブロックの定義内で使います。呼び出しごとに値は独立します。'}
+  {type:'nxt_argument',message0:'%1',args0:[{type:'field_label_serializable',name:'NAME',text:'値'}],output:'Number',colour:procColour,tooltip:'この引数を持つマイブロックの定義内で使います。呼び出しごとに値は独立します。'}
  ]);
 }
 export const structureToolbox={
