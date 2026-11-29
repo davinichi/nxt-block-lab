@@ -81,3 +81,14 @@ test('My Block flyout uses EBL code-unit order and updates after rename',()=>{
  w.getTopBlocks(false).find(b=>b.getFieldValue('NAME')==='直進').setFieldValue('00_setup','NAME');
  assert.deepEqual(names(),['00_setup','01_start','10_turn','2_turn','Z','a','あ']);w.dispose();
 });
+
+test('parameter-only models stay out of variable flyout after creation and reload',()=>{
+ const w=new B.Workspace();saveMyBlock(w,B,{name:'Move',rows:[{name:'distance'}]});w.getVariableMap().createVariable('counter');
+ const check=ws=>{ws.registerToolboxCategoryCallback=(key,cb)=>{ws[key]=cb;};ws.registerButtonCallback=()=>{};installStructureWorkspace(ws,B);const xml=JSON.stringify(ws.VARIABLE(ws));assert.ok(!xml.includes('distance'));assert.ok(xml.includes('counter'),xml);assert.equal(ws.NXT_ARGUMENTS(ws).find(x=>x.type==='nxt_argument').fields.NAME,'distance');};
+ check(w);const copy=new B.Workspace();B.serialization.workspaces.load(B.serialization.workspaces.save(w),copy);check(copy);
+ const use=copy.newBlock('variables_get');use.setFieldValue(copy.getVariableMap().getVariable('distance','').getId(),'VAR');assert.ok(JSON.stringify(copy.VARIABLE(copy)).includes('distance'));
+ w.dispose();copy.dispose();
+});
+test('legacy argument sample hides parameters without changing executable',()=>{
+ const w=load('myblock'),before=compile(parse(w)).data;w.registerToolboxCategoryCallback=(key,cb)=>{w[key]=cb;};w.registerButtonCallback=()=>{};installStructureWorkspace(w,B);assert.ok(!JSON.stringify(w.VARIABLE(w)).includes('高さ'));assert.deepEqual(compile(parse(w)).data,before);w.dispose();
+});

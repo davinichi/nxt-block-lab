@@ -26,6 +26,15 @@ export const structureToolbox={
  arguments:{kind:'category',name:'引数',colour:'#668b6d',custom:'NXT_ARGUMENTS'}
 };
 export function installStructureWorkspace(workspace,B){
+ workspace.registerToolboxCategoryCallback('VARIABLE',ws=>{
+  const parameters=new Set(ws.getTopBlocks(false).filter(isStructureDefinition).flatMap(d=>d.getVarModels().map(v=>v.getId())));
+  // Keep real global uses, including old projects that share a parameter model.
+  for(const b of ws.getAllBlocks(false))if(b.getField('VAR')&&!isStructureDefinition(b.getRootBlock()))for(const v of b.getVarModels?.()??[])parameters.delete(v.getId());
+  const map=ws.getVariableMap(),view=Object.create(map);
+  view.getVariablesOfType=type=>map.getVariablesOfType(type).filter(v=>!parameters.has(v.getId()));
+  const proxy=Object.create(ws);proxy.getVariableMap=()=>view;
+  return B.Variables.flyoutCategory(proxy);
+ });
  workspace.registerToolboxCategoryCallback('NXT_PROCEDURES',ws=>{
   const result=[{kind:'button',text:'マイブロックを作る',callbackKey:'NXT_CREATE_MY_BLOCK'},{kind:'label',text:'数値の引数を渡せます。戻り値・再帰は未対応。'}];
   const definitions=ws.getTopBlocks(false).filter(isStructureDefinition).sort((a,b)=>{const x=a.getFieldValue('NAME'),y=b.getFieldValue('NAME');return x===y?0:x<y?-1:1;});
