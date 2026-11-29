@@ -5,7 +5,7 @@ const comparisons={eq:'==',neq:'!=',lt:'<',lte:'<=',gt:'>',gte:'>='};
 const modes={touch:[1,32],light:[5,128],ambient:[6,128],sound:[7,128],distance:[11,0],color:[13,0],colorLight:[14,128]};
 // Application ceiling, not a universal NXT hardware maximum. RXE structural
 // limits are checked separately; the brick must have enough contiguous flash.
-export const MAX_PROGRAM_BYTES=100000;
+export const MAX_PROGRAM_BYTES=64000;
 export function compile(program){
  if(!program||!Array.isArray(program.main))throw Error('プログラム形式が正しくありません。');
  const events=program.events??[];if(!Array.isArray(events)||events.length>31)throw Error('イベントは31個までです。');
@@ -275,5 +275,5 @@ export function compile(program){
   chain(event.body);if(received!==undefined)move(state.completed,received);a.jump(loop);endings();
  });
  if(tank)tankController();
- const data=a.finish();if(data.length>MAX_PROGRAM_BYTES)throw Error('NBLの実行ファイル上限（100,000 bytes）を超えています。ブロックを減らしてください。');return {data,bytes:data.length,sensors:[...sensors].map(([port,kind])=>({port,kind})),instructions:a.words.length,format:'RXE v5 / NXT 1.28+'};
+ const data=a.finish();if(data.length>MAX_PROGRAM_BYTES)throw Error('NBLの実行ファイル上限（64KB・64,000 bytes）を超えています。ブロックを減らしてください。');return {data,bytes:data.length,sensors:[...sensors].map(([port,kind])=>({port,kind})),instructions:a.words.length,format:'RXE v5 / NXT 1.28+'};
 }

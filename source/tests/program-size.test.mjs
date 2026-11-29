@@ -5,14 +5,16 @@ import {RXE,OP} from '../dist/nxt-rxe.js';
 import {run} from './extras-vm.mjs';
 const tones=count=>Array.from({length:count},()=>({type:'tone',frequency:440,ms:1}));
 test('programs above the old 50 KB limit compile and execute completely',()=>{
- const p={main:tones(400)},r=compile(p);assert.equal(MAX_PROGRAM_BYTES,100000);assert(r.bytes>50000&&r.bytes<100000);
+ const p={main:tones(400)},r=compile(p);assert.equal(MAX_PROGRAM_BYTES,64000);assert(r.bytes>50000&&r.bytes<64000);
  assert.equal(run(p).tones.length,400);
 });
-test('large parallel program fits just below 100 KB; larger file is rejected',()=>{
- const p={main:tones(330),parallel:[tones(330)]},r=compile(p);assert(r.bytes>99000&&r.bytes<=100000);
- assert.equal(run(p,{stepBudget:2000000}).tones.length,660);
- assert.throws(()=>compile({main:tones(334),parallel:[tones(334)]}),/100,000 bytes/);
+test('64 KB decimal policy accepts near-limit programs and rejects the next size',()=>{
+ const p={main:tones(425)},r=compile(p);assert(r.bytes>63800&&r.bytes<=64000);
+ assert.equal(run(p,{stepBudget:2000000}).tones.length,425);
+ assert.throws(()=>compile({main:tones(426)}),/64,000 bytes/);
+ const parallel={main:tones(200),parallel:[tones(200)]};assert(compile(parallel).bytes<64000);assert.equal(run(parallel).tones.length,400);
 });
+
 test('32 KB runtime pool includes aligned clump bookkeeping',()=>{
  const r=new RXE();r.array('u8',Array(32728).fill(0));assert(r.finish().length>32728);
  const tooBig=new RXE();tooBig.array('u8',Array(32729).fill(0));assert.throws(()=>tooBig.finish(),/32 KB/);

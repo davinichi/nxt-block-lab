@@ -1,4 +1,4 @@
-# NXT Block Lab（NBL）0.3.26
+# NXT Block Lab（NBL）0.3.27
 
 LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミングWebアプリです。
 
@@ -6,7 +6,7 @@ LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミ�
 - [別サーバーへの設置・更新手順](docs/SELF_HOSTING.md)
 - [ここまでのリリースノート](CHANGELOG.md)
 - [開発記事：LEGO Mindstorms NXT復活作戦](docs/articles/LEGO-Mindstorms-NXT-revival.md)
-- [設置用ZIP](releases/nbl-web-0.3.26.zip) / [開発用ソースZIP](releases/nbl-source-0.3.26.zip)
+- [設置用ZIP](releases/nbl-web-0.3.27.zip) / [開発用ソースZIP](releases/nbl-source-0.3.27.zip)
 
 設置用ZIPを展開し、中身をHTTPSの公開フォルダーに置くだけで運用できます。サーバー側のデータベース・APIキー・ChatGPTログインは不要です。
 
@@ -53,4 +53,4 @@ npm start
 
 ## 実行ファイルの上限
 
-0.3.26からNBLの上限は100,000 bytesです。NXTの実行用RAM・命令数・分岐距離・本体空き容量の制限は別に適用されます。[容量の説明と検証範囲](docs/PROGRAM-SIZE.md)
+0.3.27からNBLの上限は64KB（64,000 bytes）です。NXTの実行用RAM・命令数・分岐距離・本体空き容量の制限は別に適用されます。[容量の説明と検証範囲](docs/PROGRAM-SIZE.md)

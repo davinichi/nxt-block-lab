@@ -1,73 +1,52 @@
 # NXTのプログラム容量とNBLの上限
 
-NBL 0.3.25では、生成する実行ファイル（.rxe）の上限を50,000 bytesから100,000 bytesに引き上げました。これはNBLの運用上の上限であり、NXTがすべての100,000 bytesのプログラムを実行できるという意味ではありません。
+NBL 0.3.27の実行ファイル（.rxe）の上限は64KB（64,000 bytes）です。ここでは1KB＝1,000 bytesとします。64KiB（65,536 bytes）ではありません。
+
+利用者の実機テストで、デフラグ後に最大64,840 bytesのファイルを転送できたとの報告を受け、NBLの運用上の上限を64,000 bytesに設定しました。すべてのNXT本体の絶対的な最大容量を示すものではありません。また、この報告は転送の確認であり、大容量プログラムの全機能の実行保証ではありません。
+
+## 表示と上限超過
+
+画面には「使用bytes / 64,000 bytes (64KB)」を表示します。上限を超えると生成・転送を止めます。編集データの保存はできます。旧版で作った大きな作品は、ブロックを減らしてから転送してください。
+
+## 本体の空き容量を確認する
+
+NXTに接続し、「接続・転送」→「ポートの接続機器と値」→「今すぐ更新」を押すと、本体の保存用メモリーの空き容量をbytesで表示します。自動更新は初期状態ではオフです。
+
+合計の空き容量と、連続した空き領域は異なります。実行ファイルの保存には連続領域が必要です。64KB以下でも、本体の空き状況によって転送できないことがあります。0x82は容量不足、0x89は連続領域不足の応答です。
+
+転送エラーには失敗段階・要求サイズ・書き込み済みサイズ・NXTステータスを表示します。容量不足時は本体の空き容量も取得します。ファイル作成で0 bytesのまま失敗した場合、書き込みはまだ始まっていません。ファイルの一括削除や初期化は自動で行いません。
 
 ## ファイルと実行用メモリーは別です
 
-NXT標準ファームウェアでは、命令はフラッシュ上のRXEファイルから実行されます。変数やリスト等の実行時データには、別の32 KB（32,768 bytes）のプールが使われます。このため「実行ファイルは32 KB以下」という制限ではありません。
+NXT標準ファームウェアでは命令をフラッシュ上から実行し、実行時データに別の32KB（32,768 bytes）のプールを使います。初期データと並行処理管理領域の検査を維持します。実行中の文字列・リスト等による追加メモリー使用は別途必要です。
 
-## 引き続き確認する制限
+データ項目16,383件、命令数65,535ワード、分岐の相対距離−32,768〜32,767ワード、データ定義領域の16ビット読取位置も検査します。ファイル上限に達する前に、これらの制限で生成できない場合があります。
 
-- 実行用RAM：初期データと並行処理の管理領域を合計し、4バイト境界への整列も含めて32,768 bytes以内か検査します。実行中に増えるリストや文字列の追加領域まで保証するものではありません。
-- データ項目：16,383件以内。
-- 命令領域：65,535ワード以内。1ワードは2 bytesです。これはファイル全体のサイズとは異なります。
-- 分岐：相対移動量が−32,768〜32,767ワードに収まる必要があります。大きな繰り返し・条件分岐では、100,000 bytes未満でも制限に達することがあります。
-- データ定義領域：ファームウェアの16ビットの読取位置が桁あふれしないか確認します。
-- 本体保存領域：転送には十分な連続空き領域が必要です。本体に残っているプログラム・音・ログの量によって変わり、100,000 bytesの空きを保証するものではありません。空き容量や連続領域が不足した場合は、NXTの応答をエラーとして表示します。
+## 大容量・実機テスト
 
-表示の「使用bytes / 100,000 bytes」はファイルサイズの目安です。RAM・命令数・分岐距離などが先に上限へ達した場合は、それぞれの理由を表示して生成を止めます。
+サンプル一覧の最下段「大容量・実機テスト（B・C／光3／超音波2）」を選びます。0.3.27の生成サイズは62,700 bytesです。旧版のサンプルが残っている場合は、一覧から選び直してください。
 
-## 検証した範囲
+モーターはB・C、光センサーは3、超音波センサーは2です。本体の「1 SIZE TEST」で停止命令600回と進捗表示を実行します。「2 SENSORS」で光と距離を表示し、3秒待ちます。「3 DRIVE / SKIP」で距離が20cm以上255cm未満なら20%で約2秒走行し、条件を外れれば停止・走行省略します。「4 DONE」と音で完了を知らせ、5秒後に終了します。CSV記録は行いません。
 
-60,240 bytesのプログラムと99,470 bytesの並行プログラムを生成し、独立した実行モデルで全処理の実行を確認しました。65,535 bytesを超えるファイルのサイズ指定・分割転送・全バイト照合も模擬接続で検証しました。100,000 bytes超過、RAM不足、分岐距離超過などは拒否します。
+まず車輪を浮かせて転送・実行を確認し、次に走行スペースで確認してください。超音波センサーは安全装置ではありません。62,700 bytes版サンプルの実機確認はこれからです。
 
-大容量プログラムのNXT実機での転送・実行は未検証です。利用する本体とプログラムで確認してください。
+## 検証
 
-## 確認した資料
-
-- LEGO MINDSTORMS NXT Executable File Specification Version 2.0（2009）：4–5ページ（フラッシュとRAM）、14–15ページ（ヘッダー）、24ページ（並行処理管理）、ファイル操作の説明。
-  https://www2.ozeki.hu/attachments/4358/LEGOmindstormsExecutableFileSpecification.pdf
-- LEGO由来の公開ファームウェアのc_cmd.c：cCmdReadFileHeaderの読取位置・命令領域検査・プール配置を確認。ミラー：
-  https://github.com/dlech/nxt-firmware
+64,000 bytes直前のプログラムの生成・実行モデル、上限超過の拒否、サンプルの保存・再読込と実行モデルを確認しました。転送処理のサイズは32ビットのままで、65,535 bytes超の模擬転送検証も維持しています。全371件の自動テストが通過しています。
 
 ## English
 
-NBL 0.3.25 raises the application RXE file ceiling from 50,000 to 100,000 bytes. This is an application policy, not a universal NXT hardware maximum. Standard NXT firmware reads instructions from flash and uses a separate 32 KB runtime data pool.
+NBL 0.3.27 limits RXE files to 64 KB (64,000 bytes, decimal), not 64 KiB (65,536 bytes). This application policy follows a user report of successful transfer up to 64,840 bytes after defragmentation. It is not a universal hardware maximum or a guarantee of execution.
 
-Runtime RAM (including aligned clump bookkeeping), 16,383 data items, 65,535 code words, signed 16-bit branch distances, and the 16-bit metadata cursor are checked separately. A file below 100,000 bytes can still exceed one of those limits. Dynamic allocations during execution need additional RAM. Transfer also requires sufficient contiguous free flash; device errors are reported.
+Connect the brick and click Refresh now under Port devices and values to see total free storage. Executables require contiguous space: total free bytes alone do not guarantee a successful transfer. Status 0x82 means insufficient space; 0x89 means insufficient contiguous space. Errors show the stage, requested/written bytes, and device status, with a free-storage query for capacity errors. Runtime RAM and RXE structural guards remain active.
 
-60,240-byte and 99,470-byte programs were compiled and executed in an independent software model. Mock transfer/readback tests cover files above 65,535 bytes. Physical NXT transfer and execution of these large programs have not yet been verified.
+The final sample uses motors B/C, light port 3 and ultrasonic port 2. Reselect it to load the new 62,700-byte version. It executes 600 stop commands with progress, shows sensor values, then drives at 20% for about two seconds only while the range is at least 20 and below 255 cm. It ends with 4 DONE and a tone. First test with wheels raised. Hardware execution of this revised sample is pending. All 371 automated tests pass.
 
-## 大容量・実機テストの使い方
+## 参考資料 / References
 
-サンプル一覧の最下段「大容量・実機テスト（B・C／光3／超音波2）」を選びます。生成サイズは67,638 bytesです。
+LEGO MINDSTORMS NXT Executable File Specification Version 2.0:
+https://www2.ozeki.hu/attachments/4358/LEGOmindstormsExecutableFileSpecification.pdf
 
-- モーター：B・C、光センサー：3、超音波センサー：2。
-- 本体画面の「1 SIZE TEST」では停止命令650回と進捗表示で大容量の命令領域を実行します。この区間では走行しません。
-- 「2 SENSORS」で光と距離を表示し、3秒待ちます。
-- 「3 DRIVE / SKIP」で距離が20cm以上255cm未満なら20%で約2秒走行します。20cm未満・範囲外なら走行を省略し、走行中もこの条件を外れれば停止します。
-- 「4 DONE」が表示され、音が鳴れば最後まで到達しています。5秒後に終了します。
-
-最初は車輪を浮かせて転送・実行・完了表示を確認し、次に走行スペースで確認してください。超音波センサーは安全装置ではありません。転送後にPCから切り離した状態でも確認できます。CSV記録は行いません。大容量化のため停止命令を多数並べた検証専用プログラムです。
-
-実機での結果として、転送の成否、最後に表示された段階、センサー値、モーターの動作をお知らせください。このサンプルの実機検証はこれからです。
-
-### Large hardware sample
-
-Select the last sample: Large hardware test (B/C, light 3, ultrasonic 2). The RXE is 67,638 bytes. It executes 650 stop commands with progress display, shows sensor values, then runs motors B/C at 20% for about two seconds only while the ultrasonic reading is at least 20 and below 255 cm. It ends with 4 DONE and a tone. No CSV is recorded. First test with wheels raised, then in a clear driving area. Physical verification is pending.
-
-## 空き容量と転送エラーの確認（0.3.26）
-
-NXTへ接続して「接続・転送」→「ポートの接続機器と値」→「今すぐ更新」を押すと、「本体の空き容量」に保存用フラッシュの空きbytesを表示します。連続した空き領域の最大サイズとは異なります。自動更新は初期状態ではオフです。
-
-転送に失敗した場合は段階（ファイル作成・書き込み・書き込み終了・読み戻し照合）、プログラムのbytes、書き込み済みbytes、NXTエラー番号を表示します。容量不足（0x82）または連続領域不足（0x89）の場合は、本体の空き容量も取得して表示します。取得できなかった場合は元のエラーを残します。実行開始の失敗と転送失敗も区別します。
-
-67,638 bytesのサイズ指定が `36 08 01 00`（32ビット・下位バイト先）であること、65,535 bytes超の分割転送と全バイト照合を模擬接続で確認しています。現時点で転送サイズの切り詰めは確認されていません。実機の今回の失敗原因は未確定で、空き容量と失敗段階で切り分けます。不要ファイルの自動一括削除や本体の初期化は行いません。
-
-実装根拠：公開NXTファームウェアのc_comm.cのOPENWRITELINEARとDEVICEINFO、およびd_loader.cのdLoaderCreateFileHeader。
+公開ファームウェアのOPENWRITELINEAR・DEVICEINFOとファイル領域確保処理:
 https://github.com/dlech/nxt-firmware/blob/master/AT91SAM7S256/Source/c_comm.c
 https://github.com/dlech/nxt-firmware/blob/master/AT91SAM7S256/Source/d_loader.c
-
-### Free storage and transfer diagnostics (0.3.26)
-
-Connect the brick, open Connect / Transfer, and click Refresh now under Port devices and values. Free storage is shown in bytes; this does not measure the largest contiguous area. Transfer failures include the stage, requested/written byte counts and NXT status. Capacity errors also attempt a read-only DEVICEINFO query for free storage. A failed diagnostic query never replaces the original error. Program-start errors are distinguished from transfer errors. The reported physical failure is not yet diagnosed.

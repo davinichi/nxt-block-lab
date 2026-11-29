@@ -20,7 +20,8 @@ test('CSV download bounds length and closes on failure',async()=>{const m=new Mo
 
 test('transfer and readback preserve a file larger than 65535 bytes',async()=>{
  const body=()=>Array.from({length:330},()=>({type:'tone',frequency:440,ms:1}));
- const large=compile({main:body(),parallel:[body()]}).data;assert(large.length>65535);
+ // Transport remains 32-bit even though the UI/compiler cap is 64,000 bytes.
+ const large=new Uint8Array(99470);large.set(data);assert(large.length>65535);
  const m=new Mock();assert.equal((await m.transfer(large,'Large.rxe')).verified,true);
  const open=m.calls.find(([op])=>op===0x89)[1];assert.deepEqual(open.slice(20),u32(large.length));assert.deepEqual(m.file,[...large]);
 });
