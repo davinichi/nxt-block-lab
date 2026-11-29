@@ -1,0 +1,103 @@
+import {NXTUSBConnection} from './nxt-usb.js';
+import {installStackDuplicate} from './nxt-editor.js';
+import {installNumberInput} from './nxt-number-input.js';
+import {installStructureWorkspace,createMyBlock} from './nxt-structure.js';
+import {setupBlocks,workspaceProgram,sample} from './nxt-blocks.js';
+import {compile,MAX_PROGRAM_BYTES} from './nxt-compiler.js';
+import {NXTConnection,fileName} from './nxt-connection.js';
+const $=id=>document.getElementById(id),storage='nxt-block-lab-v1',toolbox=setupBlocks(Blockly);
+const theme=Blockly.Theme.defineTheme('nxtlab',{base:Blockly.Themes.Classic,fontStyle:{family:'"Yu Gothic UI", Meiryo, sans-serif',size:12},blockStyles:{procedure_blocks:{colourPrimary:'#d32f2f'},math_blocks:{colourPrimary:'#00b84a'},variable_blocks:{colourPrimary:'#ff8c1a'},loop_blocks:{colourPrimary:'#f5a400'},logic_blocks:{colourPrimary:'#00b84a'}},componentStyles:{workspaceBackgroundColour:'#fbfcfd',toolboxBackgroundColour:'#fbe0e2',flyoutBackgroundColour:'#eef3f5',flyoutOpacity:1,scrollbarColour:'#b9c9ce',insertionMarkerColour:'#126c67',insertionMarkerOpacity:.3}});
+const workspace=Blockly.inject('blocklyDiv',{toolbox:NXTi18n.toolbox(toolbox),theme,renderer:'zelos',media:'vendor/media/',trashcan:true,scrollbars:true,grid:{spacing:24,length:2,colour:'#e5ebee',snap:false},zoom:{controls:true,wheel:true,startScale:.85,minScale:.35,maxScale:1.5,scaleSpeed:1.1},move:{scrollbars:true,drag:true,wheel:true},sounds:false});
+installStructureWorkspace(workspace,Blockly);
+installStackDuplicate(Blockly);
+installNumberInput(Blockly,message=>{$('editorHint').textContent=message;$('editorHint').className='';addLog(message);});
+let build=null,busy=false,monitorReading=false,loading=false,timer,dirty=false;
+const onConnectionState=connected=>{$('connection').textContent=connected?'NXT 接続中':'NXT 未接続';$('connection').className=connected?'online':'offline';$('connect').hidden=connected;$('disconnect').hidden=!connected;if(!connected)resetMonitor();update();};
+let connection=new NXTConnection(onConnectionState);
+const logs=[];
+function renderLog(){$('log').textContent=logs.map(entry=>entry.time+' '+NXTi18n.t(entry.message)).join('\n');}
+function addLog(message){if(logs.at(-1)?.message===message)return;logs.push({time:new Date().toLocaleTimeString(),message});if(logs.length>300)logs.shift();renderLog();$('lastLog').textContent=message;}
+function feedback(message,error=false){$('transferResult').textContent=message;$('transferResult').className=error?'error':'';$('editorHint').textContent=message;$('editorHint').className=error?'error':'';addLog(message);}
+function showConnection(open){$('connectionPanel').hidden=!open;for(const id of ['connection','toggleConnectionPanel'])$(id).setAttribute('aria-expanded',String(open));Blockly.svgResize(workspace);}
+$('toggleConnectionPanel').onclick=()=>showConnection($('connectionPanel').hidden);
+$('closeConnectionPanel').onclick=()=>showConnection(false);
+$('toggleLog').onclick=()=>{const open=$('logContent').hidden;$('logContent').hidden=!open;$('toggleLog').setAttribute('aria-expanded',String(open));Blockly.svgResize(workspace);};
+$('saveLog').onclick=()=>download(logs.map(entry=>entry.time+' '+NXTi18n.t(entry.message)).join('\n'),'NXT-communication.txt','text/plain');
+$('clearLog').onclick=()=>{logs.length=0;$('log').textContent='';$('lastLog').textContent='ログを消去しました';};
+function openMyBlockDialog(){$('fileMenu').open=false;$('myBlockError').textContent='';$('myBlockDialog').showModal();$('myBlockName').focus();}
+$('createMyBlock').onclick=openMyBlockDialog;
+workspace.registerButtonCallback('NXT_CREATE_MY_BLOCK',openMyBlockDialog);
+$('cancelMyBlock').onclick=()=>$('myBlockDialog').close();
+$('myBlockForm').onsubmit=e=>{e.preventDefault();try{const def=createMyBlock(workspace,{name:$('myBlockName').value,args:$('myBlockArgs').value.split(/[,、]/).map(x=>x.trim()).filter(Boolean)});const bottom=Math.max(30,...workspace.getTopBlocks(false).filter(b=>b!==def).map(b=>b.getRelativeToSurfaceXY().y+b.getHeightWidth().height+40));def.moveBy(40,bottom);workspace.centerOnBlock(def.id);$('myBlockDialog').close();feedback('マイブロックの定義を追加しました。中に命令をつなぎ、マイブロックグループから呼び出します。');}catch(err){$('myBlockError').textContent=err.message;}};
+function validName(){try{fileName($('programName').value);return true;}catch{return false;}}
+function update(){for(let i=0;i<4;i++)$("monitorKind"+i).disabled=busy;for(const id of ["readMonitor","autoMonitor"])$(id).disabled=busy||!connection.connected;const valid=!!build&&validName();for(const id of ['transfer','transferRun'])$(id).disabled=busy||!connection.connected||!valid;$('stopProgram').disabled=busy||!connection.connected;$('exportCsv').disabled=busy||!connection.connected;$('downloadRxe').disabled=busy||!valid;$('connect').disabled=busy||connection.connected||!globalThis.isSecureContext||!($('connectionType').value==='usb'?navigator.usb:navigator.serial);$('connectionType').disabled=busy||connection.connected;$('disconnect').disabled=busy;for(const id of ['newProject','loadProject','sampleSelect','uiLanguage'])$(id).disabled=busy&&!monitorReading;}
+function project(){return {format:'nxt-block-lab',version:1,name:$('programName').value,projectName:$('projectName').value,workspace:Blockly.serialization.workspaces.save(workspace)};}
+function check(){try{fileName($('programName').value);build=compile(workspaceProgram(workspace));$('buildStatus').textContent=`✓ NXT用プログラムを生成できます。 ${build.bytes.toLocaleString()} bytes / ${MAX_PROGRAM_BYTES.toLocaleString()} bytes`;$('buildStatus').className='';$('destination').textContent=fileName($('programName').value);}catch(e){build=null;$('buildStatus').textContent=e.message;$('buildStatus').className='error';$('destination').textContent='名前：半角英数字・「-」「_」、1〜15文字';}update();return build;}
+function saveLocal(){try{localStorage.setItem(storage,JSON.stringify(project()));$('saveState').textContent='このブラウザに自動保存済み';}catch{$('saveState').textContent='自動保存できません。「保存」で作品を残してください。';}}
+function changed(){if(loading)return;dirty=true;clearTimeout(timer);timer=setTimeout(()=>{check();saveLocal();},200);}
+workspace.addChangeListener(e=>{if(!e.isUiEvent)changed();});$('programName').addEventListener('input',changed);$('projectName').addEventListener('input',changed);
+function load(data,name='MyProgram',projectName=$('projectName').value){const backup=Blockly.serialization.workspaces.save(workspace),old=$('programName').value;loading=true;Blockly.Events.disable();try{Blockly.serialization.workspaces.load(data,workspace);$('programName').value=name;$('projectName').value=projectName||'NXTLab';workspace.clearUndo();dirty=false;}catch(e){Blockly.serialization.workspaces.load(backup,workspace);$('programName').value=old;throw e;}finally{Blockly.Events.enable();loading=false;}check();saveLocal();}
+function download(data,name,type='application/octet-stream'){const url=URL.createObjectURL(new Blob([data],{type})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+function replaceOK(){return !dirty||confirm(NXTi18n.t('編集中の作品を置き換えます。残したい場合はキャンセルし、「保存」してください。'));}
+$('newProject').onclick=()=>{if(replaceOK())load(sample('empty'));};
+$('sampleSelect').onchange=()=>{const name=$('sampleSelect').value;if(name&&replaceOK()){load(sample(name),({movementSync:'SyncMovement',sync:'SyncMotors',tone:'FirstSound',move:'Move1second',touch:'TouchStop',distance:'DistanceStop',line:'LineTrace',compareStandard:'CompareStd',comparePid:'ComparePID',comparePower:'ComparePower',myblock:'MyBlock',movement:'Movement',screen:'Screen',data:'ListSample',record:'Record',event:'TouchEvent'})[name]);feedback(name==='sync'?'B・Cを同期して30％で2秒前進、1秒停止後に−30％で1回転します。モーターの取付方向を確認してください。':name==='record'?'本体にLog.csvを作成します。同名のログは削除して新しく記録します。記録後は接続・転送パネルからCSVを保存できます。':name==='event'?'1番のNXTタッチセンサーが押されるまで待ち、音を1回鳴らします。':['movement','movementSync'].includes(name)?'左B・右C、タイヤ直径56mm・トレッド112mmの例です。実物に合わせて設定してから実行してください。':name.startsWith('compare')?'Bポートで15→25→−15％を各3秒、間に1秒停止。PIDサンプルは試験値P2・I1・D0です。詳しくは下の「モーター調整・EBL対比表」をご覧ください。':name==='line'?'光センサーを3番、モーターをB・Cに接続。しきい値45は白・黒の実測に合わせて調整してください。':'サンプルを開きました。ポートを実物に合わせて転送してください。');}$('sampleSelect').value='';};
+$('saveProject').onclick=()=>{download(JSON.stringify(project(),null,2),(validName()?$('programName').value:'MyProgram')+'.nxtlab','application/json');dirty=false;};
+$('loadProject').onclick=()=>{if(replaceOK())$('fileInput').click();};
+$('fileInput').onchange=async()=>{try{const file=$('fileInput').files[0];if(!file)return;if(file.size>2e6)throw Error('作品ファイルが大きすぎます。');const p=JSON.parse(await file.text());if(p.format!=='nxt-block-lab'||p.version!==1||!p.workspace)throw Error('NXT Block Labの作品（.nxtlab）を選んでください。EV3作品の直接読込は未対応です。');fileName(p.name);load(p.workspace,p.name,p.projectName);feedback('作品を開きました。');}catch(e){feedback('読み込みできません：'+e.message,true);}finally{$('fileInput').value='';}};
+$('undo').onclick=()=>workspace.undo(false);$('redo').onclick=()=>workspace.undo(true);$('zoomToFit').onclick=()=>workspace.zoomToFit();
+$('help').onclick=()=>{$('fileMenu').open=false;$('helpDialog').showModal();};$('closeHelp').onclick=()=>$('helpDialog').close();$('connection').onclick=()=>showConnection($('connectionPanel').hidden);
+$('connect').onclick=async()=>{busy=true;update();const usb=$('connectionType').value==='usb';feedback(usb?'USBケーブルでつないだNXTを選んでください。':'ペアリング済みのNXTのBluetoothシリアルポートを選んでください。');connection=usb?new NXTUSBConnection(onConnectionState):new NXTConnection(onConnectionState);try{const fw=await connection.connect();$('brickLabel').textContent=(usb?'USB':'Bluetooth')+' / NXT '+fw;feedback('NXTを確認しました。転送・照合で本体に保存できます。');}catch(e){feedback(e.name==='NotFoundError'?'接続先の選択をキャンセルしました。':e.message,true);}finally{busy=false;update();}$('autoMonitor').checked=false;};
+$('disconnect').onclick=async()=>{busy=true;update();await connection.close();feedback('切断しました。NXTの My Files → Software files から保存した名前を選んで実行してください。');busy=false;update();};
+async function transfer(run){if(busy)return;const b=check();if(!b)return;const name=fileName($('programName').value);busy=true;update();$('progress').hidden=false;$('progress').value=0;try{await connection.transfer(b.data,name,p=>{$('progress').value=p;feedback(p<70?`本体に保存しています… ${p}%`:p<100?'本体から読み戻して照合しています…':'照合が完了しました。');});if(run){await connection.start(name);feedback(`${name} を転送・照合し、実行を開始しました。`);}else feedback(`${name} の保存・照合が完了しました。切断後、本体だけで選んで実行できます。`);}catch(e){feedback('転送／実行に失敗しました：'+e.message,true);}finally{busy=false;update();}}
+$('transfer').onclick=()=>transfer(false);$('transferRun').onclick=()=>transfer(true);
+$('stopProgram').onclick=async()=>{busy=true;update();try{await connection.stop();feedback('プログラムと全モーターへ停止命令を送りました。');}catch(e){feedback('停止を確認できません。本体の戻るボタンで停止してください。 '+e.message,true);}finally{busy=false;update();}};
+$('downloadRxe').onclick=()=>{const b=check();if(b){download(b.data,fileName($('programName').value));feedback('.rxeを保存しました。本体へは「転送・照合」で保存してください。');}};
+function connectionEnvironment(){
+ const usb=$('connectionType').value==='usb';
+ $('environment').textContent=usb?(navigator.usb?'USBケーブルで接続できます。WindowsではWinUSBドライバーが必要な場合があります。':'このブラウザはUSB接続に対応していません。Chrome / Edgeで開いてください。'):(navigator.serial?'パソコンのChrome / EdgeでBluetooth転送できます。学校の端末では接続許可が必要な場合があります。':'このブラウザはBluetooth転送に対応していません。編集・作品保存はできます。パソコンのChrome / Edgeで開いてください。');
+ $('connectionInstructions').textContent=usb?'NXTの電源を入れ、データ通信用USBケーブル（NXT側はMini-B）でつなぎます。ペアリングは不要です。':'パソコンで先にNXTとBluetoothペアリングし、NXTのシリアルポートを選びます。';
+ if(!connection.connected)$('brickLabel').textContent=(usb?'USB':'Bluetooth')+' / NXT';update();
+}
+$('connectionType').onchange=connectionEnvironment;connectionEnvironment();
+try{const saved=JSON.parse(localStorage.getItem(storage)||'null');if(saved?.format==='nxt-block-lab'&&saved.version===1)load(saved.workspace,saved.name,saved.projectName);else load(sample('tone'),'FirstSound');}catch{load(sample('tone'),'FirstSound');}
+new ResizeObserver(()=>Blockly.svgResize(workspace)).observe($('blocklyDiv'));
+window.nxtLab={workspace,compile:()=>compile(workspaceProgram(workspace)),getProject:project,version:'0.3.23',loadSample:name=>load(sample(name),name)};
+
+$('exportCsv').onclick=async()=>{if(busy)return;busy=true;update();try{const name=$('csvName').value+'.csv';const data=await connection.readCsv(name);download(data,name,'text/csv');feedback(name+' を本体から保存しました。');}catch(e){feedback('CSVを取得できません：'+e.message,true);}finally{busy=false;update();}};
+
+const monitorPending=new Set();
+function resetMonitor(){monitorPending.clear();$('autoMonitor').checked=false;for(let i=0;i<4;i++)$('monitorKind'+i).value='current';for(let i=0;i<8;i++){$('monitorValue'+i).textContent='—';$('monitorDetail'+i).textContent='未取得';}$('monitorStatus').textContent='接続後、「今すぐ更新」で値を読み取ります。';}
+function monitorKinds(){return Array.from({length:4},(_,i)=>$('monitorKind'+i).value);}
+async function readMonitor(){
+ if(busy||!connection.connected)return;monitorReading=true;busy=true;update();const kinds=monitorKinds();let errors=0;
+ try{const running=await connection.isProgramRunning();
+  if(!running&&monitorPending.size){const apply=kinds.map((kind,i)=>monitorPending.has(i)?kind:'current');try{await connection.configureMonitor(apply);monitorPending.clear();}catch(e){$('autoMonitor').checked=false;throw e;}}
+  for(let i=0;i<8;i++){
+   if(!connection.connected)break;
+   try{const result=i<4?await connection.readMonitorInput(i,monitorPending.has(i)?'current':kinds[i],running):i<7?await connection.readMonitorMotor(i-4):await connection.readMonitorBattery();if(connection.connected){$('monitorValue'+i).textContent=result.value;$('monitorDetail'+i).textContent=result.detail;}}
+   catch(e){errors++;if(connection.connected){$('monitorValue'+i).textContent='—';$('monitorDetail'+i).textContent=e.message;}}
+  }
+  if(connection.connected)$('monitorStatus').textContent=monitorPending.size?'センサー設定はプログラム停止後に適用します。':new Date().toLocaleTimeString('ja-JP')+' 更新'+(errors?'・取得できないポートがあります':'')+(running?'（プログラム実行中）':'');
+ }catch(e){$('autoMonitor').checked=false;if(connection.connected)$('monitorStatus').textContent=e.message;}
+ finally{monitorReading=false;busy=false;update();}
+}
+$('readMonitor').onclick=readMonitor;
+$('autoMonitor').onchange=()=>{if($('autoMonitor').checked)void readMonitor();};
+for(let i=0;i<4;i++)$('monitorKind'+i).onchange=async()=>{
+ $('monitorValue'+i).textContent='—';$('monitorDetail'+i).textContent='「今すぐ更新」で設定して読み取ります';
+ if($('monitorKind'+i).value==='current')monitorPending.delete(i);else monitorPending.add(i);
+ if(connection.connected&&$('autoMonitor').checked)await readMonitor();
+};
+async function autoMonitorTick(){try{if($('autoMonitor').checked&&!$('connectionPanel').hidden&&!document.hidden&&document.activeElement?.tagName!=='SELECT')await readMonitor();}finally{setTimeout(autoMonitorTick,1000);}}
+setTimeout(autoMonitorTick,1000);
+
+NXTi18n.attach({
+ switchLanguage(next){
+  const previous=NXTi18n.language,state=Blockly.serialization.workspaces.save(workspace),oldLoading=loading;
+  loading=true;Blockly.Events.disable();
+  try{workspace.getToolbox()?.clearSelection();NXTi18n.apply(next);Blockly.serialization.workspaces.load(state,workspace);workspace.updateToolbox(NXTi18n.toolbox(toolbox));workspace.clearUndo();}
+  catch(error){NXTi18n.apply(previous);Blockly.serialization.workspaces.load(state,workspace);workspace.updateToolbox(NXTi18n.toolbox(toolbox));throw error;}
+  finally{Blockly.Events.enable();loading=oldLoading;}
+  check();saveLocal();renderLog();Blockly.svgResize(workspace);
+ },showError:message=>feedback(message,true)
+});

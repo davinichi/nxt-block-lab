@@ -1,52 +1,40 @@
-# NXT Block Lab 0.3.16
+# NXT Block Lab（NBL）0.3.23
 
-LEGO Mindstorms NXT向けの、日本語・英語対応ブロックプログラミングWebアプリです。
+LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミングWebアプリです。
 
-- 公開サイト: https://nxt-block-lab.davinichi-9576.chatgpt.site/
-- English: https://nxt-block-lab.davinichi-9576.chatgpt.site/?lang=en
-- このリポジトリは復元用バックアップです。ソースは下記ZIP内にフォルダ構成を維持して保存しています。
+- [公開サイト](https://nxt-block-lab.davinichi-9576.chatgpt.site/)
+- [別サーバーへの設置・更新手順](docs/SELF_HOSTING.md)
+- [ここまでのリリースノート](CHANGELOG.md)
+- [設置用ZIP](releases/nbl-web-0.3.23.zip) / [開発用ソースZIP](releases/nbl-source-0.3.23.zip)
 
-## 保存内容
+設置用ZIPを展開し、中身をHTTPSの公開フォルダーに置くだけで運用できます。サーバー側のデータベース・APIキー・ChatGPTログインは不要です。
 
-`nxt-block-lab-0.3.16-source.zip` を展開すると、編集用ソース、公開用ファイル、Blockly本体・ライセンス、日英ガイド、サンプルを含むブロック定義、テスト、依存関係固定ファイル、公開設定が揃います。
+| フォルダー | 内容 |
+| --- | --- |
+| source/dist | コンパイラー、NXT通信、ブロック定義などの編集用ソース |
+| source/out | 配信する画面・使い方・翻訳・Blocklyを含む全ファイル |
+| source/tests | 359件の自動テストと実行モデル |
+| docs | 別サーバー運用・更新・移行手順 |
+| releases | 配布ZIP、ファイル一覧、SHA-256 |
+| scripts | 配布ZIPを再生成するスクリプト |
+| archive/0.3.16 | 以前のバックアップと説明（履歴として保存） |
 
-`SHA256SUMS.txt` はZIPの検証用です。認証情報、node_modules、一時ファイル、ユーザーのブラウザ内作品は含みません。元のSites開発履歴全体ではなく、公開版0.3.16のソース一式のスナップショットです。
+## 開発・確認
 
-## 復元・開発
-
-1. ZIPを空のフォルダに展開します。
-2. Node.js 24環境で以下を実行します。
+Node.js 24とPython 3を使用します。サイト運用だけならどちらも不要です。
 
 ```sh
+cd source
 npm ci
-npm run build
 npm test
+npm run build
 npm start
 ```
 
-ブラウザで http://127.0.0.1:8768 を開きます。確認済みテストは212件です。`out/` が静的サイトの公開対象です。別のSitesサイトを作る場合は `.openai/hosting.json` の既存プロジェクトIDをそのまま使わないでください。
+ブラウザーで http://127.0.0.1:8768/ を開きます。配布ZIPの再生成はリポジトリ直下で `python scripts/package.py` を実行します。
 
-## 構成
+自動更新は初期状態でオフです。ポートの値は「今すぐ更新」で読み取り、必要な場合だけ自動更新をチェックします。PIDの説明は「教員・指導者用 → 使い方・テスト手順」から開けます。
 
-- `dist/nxt-*.js`: RXE生成、コンパイラ、接続、ブロック定義などの編集用ソース
-- `out/`: 配信可能なWebアプリ、日英翻訳、ガイド、Blocklyとライセンス
-- `tests/`: ブロック、通信、実行モデル、同期、旋回、CSV容量、言語切替の検証
-- `stage.mjs`: distのNXTモジュールをoutへコピー
-- `server.mjs`: ローカル確認用サーバー
-- `package.json` / `package-lock.json`: 実行手順と開発依存関係
+通信・機械的精度は設置先と実機で確認してください。USB接続と最新の旋回の実機確認状況は同梱ガイドを参照してください。元のEBLは変更していません。
 
-画面は `out/nxt-app.js`, `out/index.html`, `out/nxt.css` を直接編集します。`dist/nxt-*.js` の変更後は `npm run build` で公開用コピーへ反映します。
-
-## 対応と制限
-
-NXT標準ファームウェア1.28以降。PC版Chrome/EdgeのBluetoothシリアル接続でRXEを転送・読み戻し照合し、本体だけで実行できます。モーターA–C、同期制御、スピン・ピボットターン、タッチ・光・超音波などのセンサー、エンコーダー、PID、電圧、並行イベント、マイブロック、CSV記録に対応します。
-
-CSV容量上限では記録のみ終了し、走行は継続します。USB転送、EV3作品の直接読込、マイブロック戻り値・再帰、一部の数値関数は未対応です。詳細は同梱ガイドを参照してください。
-
-基本的な音・モーター・Bluetooth動作は利用者の実機で確認されています。テストは実機の機械的精度を保証するものではなく、新機能は引き続き実機確認が必要です。
-
-## 由来・ライセンス
-
-EBLを基にNXT向けに作成。元のEBLサイトを変更するものではありません。Blockly等のライセンスは `out/THIRD_PARTY.txt` と `out/vendor/LICENSE` を参照してください。このバックアップの作成時に独自コードへ新たなライセンス許諾は追加していません。
-
-Source snapshot: `7f89f88a6551bca4bd850478235fcaed87b2e6b7` (Sites)
+第三者の権利表示は source/out/THIRD_PARTY.txt と source/out/vendor/LICENSE を保持してください。この登録によって独自コードに新たな利用許諾は付与していません。

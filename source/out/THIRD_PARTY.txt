@@ -1,0 +1,15 @@
+NXT Block Lab 0.1.0 — unofficial prototype, based on the user's EBL 0.25.9.
+LEGO and MINDSTORMS are trademarks of the LEGO Group. Not endorsed or provided by LEGO.
+
+Blockly 13.4.0: Apache License 2.0. Full license: vendor/LICENSE.
+https://github.com/RaspberryPiFoundation/blockly
+
+Original JavaScript implementation of the published NXT executable and command formats.
+Reference documents/code consulted (not incorporated firmware code):
+LEGO MINDSTORMS NXT Executable File Specification v2 (2009), firmware 1.28
+https://www2.ozeki.hu/attachments/4358/LEGOmindstormsExecutableFileSpecification.pdf
+https://github.com/dlech/nxt-firmware
+https://github.com/schodet/nxt-python (protocol reference only; no Python code included)
+https://developer.chrome.com/blog/serial-over-bluetooth/
+
+Projects are compiled and stored locally in the browser. No project upload or analytics is implemented.
