@@ -3,6 +3,8 @@ const colour='#ff4ccd',procColour='#d32f2f';
 const n=NUM=>({shadow:{type:'math_number',fields:{NUM}}});
 const block=(type,inputs,fields)=>({kind:'block',type,...(inputs?{inputs}:{}),...(fields?{fields}:{})});
 export function setupStructureBlocks(B){
+ const definition=B.Blocks.procedures_defnoreturn,init=definition.init;
+ definition.init=function(){init.call(this);this.setMutator(null);};
  const input=name=>({type:'input_value',name,check:'Number'}),ports=[['B','2'],['C','4'],['A','1']];
  const statement=(type,message0,args0)=>({type,message0,args0,previousStatement:null,nextStatement:null,inputsInline:true,colour});
  B.defineBlocksWithJsonArray([
@@ -34,6 +36,42 @@ export function installStructureWorkspace(workspace,B){
  });
 }
 export const isStructureDefinition=b=>b?.type==='procedures_defnoreturn';
+// EBL-style row editor. Row IDs preserve call expressions across renames/deletions.
+export function saveMyBlock(workspace,B,{name,rows,definitionId=null}){
+ name=String(name).trim();rows=rows.map(r=>({name:String(r.name).trim(),id:r.id||''}));
+ const def=definitionId?workspace.getBlockById(definitionId):null;
+ if(definitionId&&!isStructureDefinition(def))throw Error('編集する定義が見つかりません。');
+ if(!name||name.length>40)throw Error('マイブロック名は1〜40文字にしてください。');
+ if(workspace.getTopBlocks(false).filter(isStructureDefinition).some(b=>b!==def&&b.getProcedureDef()[0].toLocaleLowerCase()===name.toLocaleLowerCase()))throw Error('同じ名前のマイブロックがあります。');
+ if(rows.length>8||rows.some(r=>!r.name||r.name.length>40))throw Error('引数は各1〜40文字、最大8個です。');
+ if(new Set(rows.map(r=>r.name.toLocaleLowerCase())).size!==rows.length)throw Error('引数の名前は重複できません。');
+ const oldModels=def?.getVarModels()??[],oldIds=oldModels.map(m=>m.getId());
+ if(rows.some(r=>r.id&&!oldIds.includes(r.id))||new Set(rows.filter(r=>r.id).map(r=>r.id)).size!==rows.filter(r=>r.id).length)throw Error('引数の編集情報を確認してください。');
+ const body=def?.getDescendants(false)??[],bodyIds=new Map(body.map(b=>[b.id,b.type==='nxt_argument'?oldModels.find(m=>m.getName()===b.getFieldValue('NAME'))?.getId():b.getFieldValue('VAR')]));
+ for(const b of body){const id=bodyIds.get(b.id);if(oldIds.includes(id)&&!rows.some(r=>r.id===id))throw Error('使っている引数は削除できません。定義の中の引数ブロックを先に外してください。');}
+ const backup=B.serialization.workspaces.save(workspace),group=B.Events.getGroup();
+ const calls=def?B.Procedures.getCallers(def.getFieldValue('NAME'),workspace).map(call=>({call,args:oldIds.map((id,i)=>({id,block:call.getInputTargetBlock('ARG'+i)}))})):[];
+ B.Events.setGroup(true);
+ try{
+  for(const {args} of calls)for(const a of args)if(a.block){a.state=B.serialization.blocks.save(a.block);a.block.unplug();}
+  const models=rows.map(r=>workspace.getVariableMap().getVariable(r.name,'')??workspace.getVariableMap().createVariable(r.name));
+  const target=def??workspace.newBlock('procedures_defnoreturn');target.setFieldValue(name,'NAME');
+  target.loadExtraState({params:models.map(m=>({name:m.getName(),id:m.getId()}))});
+  for(const b of body){const i=rows.findIndex(r=>r.id===bodyIds.get(b.id));if(i<0)continue;
+   if(b.type==='nxt_argument')b.setFieldValue(rows[i].name,'NAME');
+   else if(['variables_get','variables_set','math_change'].includes(b.type))b.setFieldValue(models[i].getId(),'VAR');
+  }
+  for(const {call,args} of calls){
+   call.renameProcedure(call.getProcedureCall(),name);call.loadExtraState({name,params:rows.map(r=>r.name)});
+   rows.forEach((r,i)=>{const a=args.find(a=>a.id===r.id);let child=a?.state&&(workspace.getBlockById(a.state.id)??B.serialization.blocks.append(a.state,workspace));
+    if(!child){child=workspace.newBlock('math_number');child.setShadow(true);child.setFieldValue(0,'NUM');}
+    call.getInput('ARG'+i).connection.connect(child.outputConnection);child.initSvg?.();child.render?.();
+   });
+  }
+  target.initSvg?.();target.render?.();return target;
+ }catch(error){B.serialization.workspaces.load(backup,workspace);throw error;}
+ finally{B.Events.setGroup(group);}
+}
 export function createMyBlock(workspace,{name,args=[]}){
  name=String(name).trim();args=args.map(x=>String(x).trim());
  if(!name||name.length>40)throw Error('マイブロック名は1〜40文字にしてください。');

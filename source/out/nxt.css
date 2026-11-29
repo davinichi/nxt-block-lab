@@ -11,3 +11,5 @@
 .monitor-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.monitor-actions label{display:flex;gap:6px;align-items:center}.monitor-actions input{width:auto;margin:0}.monitor-row{display:grid;grid-template-columns:1fr auto;gap:5px 10px;padding:12px 0;border-bottom:1px solid #e0e8ed;font-size:14px}.monitor-row select{display:block;max-width:145px;padding:5px;margin-top:4px;font-size:13px}.monitor-row strong{align-self:center;text-align:right;font-size:15px}.monitor-row small{grid-column:1/-1;color:#627987;font-size:12px;overflow-wrap:anywhere}
 
 .language-picker{display:flex;align-items:center;gap:6px;white-space:nowrap}.language-picker select{max-width:100px}html[lang=en] .blocklyToolboxCategory{min-width:108px}
+
+.myblock-argument{display:flex;align-items:center;gap:8px;margin:8px 0}.myblock-argument input{flex:1;min-width:0}.myblock-argument button{flex:none}#myBlockDialog{max-height:85vh;overflow:auto}

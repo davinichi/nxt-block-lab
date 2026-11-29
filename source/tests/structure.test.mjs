@@ -1,7 +1,7 @@
 import {run as runRxe} from './extras-vm.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import {JSDOM} from 'jsdom';
 import {compile} from '../dist/nxt-compiler.js';
-import {setupStructureBlocks,createStructureParser,createMyBlock,structureSample,installStructureWorkspace} from '../dist/nxt-structure.js';
+import {setupStructureBlocks,createStructureParser,createMyBlock,saveMyBlock,structureSample,installStructureWorkspace} from '../dist/nxt-structure.js';
 const dom=new JSDOM('<html><body></body></html>',{runScripts:'outside-only'}),context=dom.getInternalVMContext();
 for(const f of ['blockly_compressed.js','blocks_compressed.js','ja.js'])vm.runInContext(fs.readFileSync(new URL('../out/vendor/'+f,import.meta.url),'utf8'),context);
 const B=context.Blockly;setupStructureBlocks(B);B.defineBlocksWithJsonArray([{type:'ev3_start',message0:'start',nextStatement:null},{type:'ev3_tone',message0:'tone %1 %2',args0:[{type:'input_value',name:'FREQUENCY'},{type:'input_value',name:'MS'}],previousStatement:null,nextStatement:null},{type:'ev3_wait_seconds',message0:'wait %1',args0:[{type:'input_value',name:'SECONDS'}],previousStatement:null,nextStatement:null}]);
@@ -42,4 +42,28 @@ for(const [left,right] of [[1,2],[1,4],[2,1],[2,4],[4,1],[4,2]])test(`left/right
  B.serialization.workspaces.load(data,w);const program=parse(w),effects=execute(program),command=effects.find(x=>x.type==='motorTank');assert.deepEqual([command.leftPort,command.rightPort,command.leftSpeed,command.rightSpeed],[left,right,60,30]);
  const r=runRxe(program);assert.equal(r.motors[Math.log2(left)].rotation/r.motors[Math.log2(right)].rotation,2);
  const copy=new B.Workspace();B.serialization.workspaces.load(B.serialization.workspaces.save(w),copy);assert.deepEqual(parse(copy),program);w.dispose();copy.dispose();
+});
+
+test('EBL row editing preserves calls and scoped arguments through rename and add',()=>{
+ const w=load('myblock'),def=w.getTopBlocks(false).find(b=>b.type==='procedures_defnoreturn'),id=def.getVarModels()[0].getId();
+ const before=execute(parse(w)),call=w.getAllBlocks(false).find(b=>b.type==='procedures_callnoreturn'),input=call.getInputTargetBlock('ARG0');
+ saveMyBlock(w,B,{name:'合図',definitionId:def.id,rows:[{id,name:'周波数'},{name:'長さ'}]});
+ assert.equal(call.getProcedureCall(),'合図');assert.equal(call.getInputTargetBlock('ARG0').getFieldValue('NUM'),660);assert.equal(call.getInputTargetBlock('ARG1').getFieldValue('NUM'),0);
+ assert.equal(def.getDescendants(false).find(b=>b.type==='nxt_argument').getFieldValue('NAME'),'周波数');assert.deepEqual(execute(parse(w)),before);
+ const copy=new B.Workspace();B.serialization.workspaces.load(B.serialization.workspaces.save(w),copy);assert.deepEqual(execute(parse(copy)),before);copy.dispose();w.dispose();
+});
+test('parameter deletion rejects used arguments without changing the project',()=>{
+ const w=load('myblock'),def=w.getTopBlocks(false).find(b=>b.type==='procedures_defnoreturn'),before=B.serialization.workspaces.save(w);
+ assert.throws(()=>saveMyBlock(w,B,{name:'test',definitionId:def.id,rows:[]}),/使っている引数/);assert.deepEqual(B.serialization.workspaces.save(w),before);w.dispose();
+});
+test('row identity preserves expressions when removing an earlier unused parameter',()=>{
+ const w=new B.Workspace(),def=saveMyBlock(w,B,{name:'test',rows:[{name:'unused'},{name:'value'}]}),ids=def.getVarModels().map(m=>m.getId());
+ const call=w.newBlock('procedures_callnoreturn');call.loadExtraState({name:'test',params:['unused','value']});
+ const expression=w.newBlock('math_arithmetic');call.getInput('ARG1').connection.connect(expression.outputConnection);
+ saveMyBlock(w,B,{name:'test',definitionId:def.id,rows:[{id:ids[1],name:'renamed'}]});assert.equal(call.getInputTargetBlock('ARG0'),expression);assert.equal(call.getInput('ARG1'),null);w.dispose();
+});
+test('argument rename is local to its definition even when names are shared',()=>{
+ const w=load('myblock'),def=w.getTopBlocks(false).find(b=>b.type==='procedures_defnoreturn');
+ const other=createMyBlock(w,{name:'other',args:['高さ']});const id=def.getVarModels()[0].getId();
+ saveMyBlock(w,B,{name:'edited',definitionId:def.id,rows:[{id,name:'周波数'}]});assert.equal(other.getProcedureDef()[1][0],'高さ');w.dispose();
 });

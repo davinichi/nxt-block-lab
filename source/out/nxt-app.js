@@ -1,7 +1,7 @@
 import {NXTUSBConnection} from './nxt-usb.js';
 import {installStackDuplicate} from './nxt-editor.js';
 import {installNumberInput} from './nxt-number-input.js';
-import {installStructureWorkspace,createMyBlock} from './nxt-structure.js';
+import {installStructureWorkspace,saveMyBlock,isStructureDefinition} from './nxt-structure.js';
 import {setupBlocks,workspaceProgram,sample} from './nxt-blocks.js';
 import {compile,MAX_PROGRAM_BYTES} from './nxt-compiler.js';
 import {NXTConnection,fileName} from './nxt-connection.js';
@@ -24,11 +24,31 @@ $('closeConnectionPanel').onclick=()=>showConnection(false);
 $('toggleLog').onclick=()=>{const open=$('logContent').hidden;$('logContent').hidden=!open;$('toggleLog').setAttribute('aria-expanded',String(open));Blockly.svgResize(workspace);};
 $('saveLog').onclick=()=>download(logs.map(entry=>entry.time+' '+NXTi18n.t(entry.message)).join('\n'),'NXT-communication.txt','text/plain');
 $('clearLog').onclick=()=>{logs.length=0;$('log').textContent='';$('lastLog').textContent='ログを消去しました';};
-function openMyBlockDialog(){$('fileMenu').open=false;$('myBlockError').textContent='';$('myBlockDialog').showModal();$('myBlockName').focus();}
-$('createMyBlock').onclick=openMyBlockDialog;
-workspace.registerButtonCallback('NXT_CREATE_MY_BLOCK',openMyBlockDialog);
+let editingMyBlockId=null;
+function myBlockArgumentRow(name='',id=''){
+ const row=document.createElement('div');row.className='myblock-argument';row.dataset.parameterId=id;
+ const input=document.createElement('input');input.value=name;input.maxLength=40;input.placeholder=NXTi18n.t('例：距離');input.setAttribute('aria-label',NXTi18n.t('引数の名前'));
+ const remove=document.createElement('button');remove.type='button';remove.textContent='削除';remove.onclick=()=>row.remove();
+ row.append(input,remove);$('myBlockArguments').append(row);
+}
+function openMyBlockDialog(id=null){
+ editingMyBlockId=id;const def=id?workspace.getBlockById(id):null;
+ $('fileMenu').open=false;$('myBlockTitle').textContent=def?'マイブロックを編集':'マイブロックを作る';
+ $('myBlockName').value=def?.getFieldValue('NAME')??'';$('myBlockArguments').replaceChildren();$('myBlockError').textContent='';
+ for(const m of def?.getVarModels()??[])myBlockArgumentRow(m.getName(),m.getId());
+ $('myBlockSubmit').textContent=def?'変更を保存':'作る';$('myBlockDialog').showModal();$('myBlockName').focus();
+}
+$('createMyBlock').onclick=()=>openMyBlockDialog();
+workspace.registerButtonCallback('NXT_CREATE_MY_BLOCK',()=>openMyBlockDialog());
+Blockly.ContextMenuRegistry.registry.register({id:'nxtEditMyBlock',scopeType:Blockly.ContextMenuRegistry.ScopeType.BLOCK,weight:0,displayText:()=>NXTi18n.t('名前・引数を編集'),preconditionFn:({block})=>isStructureDefinition(block)&&!block.isInFlyout?'enabled':'hidden',callback:({block})=>openMyBlockDialog(block.id)});
+$('myBlockAddArgument').onclick=()=>{if($('myBlockArguments').children.length>=8){$('myBlockError').textContent='引数は8個までです。';return;}myBlockArgumentRow();$('myBlockArguments').lastElementChild.querySelector('input').focus();};
 $('cancelMyBlock').onclick=()=>$('myBlockDialog').close();
-$('myBlockForm').onsubmit=e=>{e.preventDefault();try{const def=createMyBlock(workspace,{name:$('myBlockName').value,args:$('myBlockArgs').value.split(/[,、]/).map(x=>x.trim()).filter(Boolean)});const bottom=Math.max(30,...workspace.getTopBlocks(false).filter(b=>b!==def).map(b=>b.getRelativeToSurfaceXY().y+b.getHeightWidth().height+40));def.moveBy(40,bottom);workspace.centerOnBlock(def.id);$('myBlockDialog').close();feedback('マイブロックの定義を追加しました。中に命令をつなぎ、マイブロックグループから呼び出します。');}catch(err){$('myBlockError').textContent=err.message;}};
+$('myBlockForm').onsubmit=e=>{e.preventDefault();try{
+ const rows=[...$('myBlockArguments').children].map(row=>({id:row.dataset.parameterId,name:row.querySelector('input').value}));
+ const def=saveMyBlock(workspace,Blockly,{name:$('myBlockName').value,rows,definitionId:editingMyBlockId});
+ if(!editingMyBlockId){const bottom=Math.max(30,...workspace.getTopBlocks(false).filter(b=>b!==def).map(b=>b.getRelativeToSurfaceXY().y+b.getHeightWidth().height+40));def.moveBy(40,bottom);}
+ workspace.refreshToolboxSelection();check();saveLocal();dirty=true;workspace.centerOnBlock(def.id);$('myBlockDialog').close();feedback('定義の中に命令をつなぎ、マイブロックの同じ名前のブロックをスタートにつなげて使います。');
+ }catch(err){$('myBlockError').textContent=err.message;}};
 function validName(){try{fileName($('programName').value);return true;}catch{return false;}}
 function update(){for(let i=0;i<4;i++)$("monitorKind"+i).disabled=busy;for(const id of ["readMonitor","autoMonitor"])$(id).disabled=busy||!connection.connected;const valid=!!build&&validName();for(const id of ['transfer','transferRun'])$(id).disabled=busy||!connection.connected||!valid;$('stopProgram').disabled=busy||!connection.connected;$('exportCsv').disabled=busy||!connection.connected;$('downloadRxe').disabled=busy||!valid;$('connect').disabled=busy||connection.connected||!globalThis.isSecureContext||!($('connectionType').value==='usb'?navigator.usb:navigator.serial);$('connectionType').disabled=busy||connection.connected;$('disconnect').disabled=busy;for(const id of ['newProject','loadProject','sampleSelect','uiLanguage'])$(id).disabled=busy&&!monitorReading;}
 function project(){return {format:'nxt-block-lab',version:1,name:$('programName').value,projectName:$('projectName').value,workspace:Blockly.serialization.workspaces.save(workspace)};}

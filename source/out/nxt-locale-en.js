@@ -285,3 +285,11 @@ Object.assign(T,{"大容量・実機テスト（B・C／光3／超音波2）": "
 Object.assign(T,{"本体の空き容量": "Free storage on brick", "本体の保存用メモリー空き容量（連続空き領域とは異なります）": "Free storage on brick (not the largest contiguous area)", "空き容量の応答が正しくありません。": "Invalid free storage response.", "転送に失敗しました：": "Transfer failed: ", "実行開始に失敗しました：": "Starting the program failed: ", "段階：": "Stage: ", "ファイル作成": "Create file", "書き込み終了": "Close written file", "読み戻し・照合": "Readback verification", "書き込み済み：": "Bytes written: ", "プログラム：": "Program: ", "NXTエラー：": "NXT error: "});
 
 T["メモリー整理とDefrag"]="Memory maintenance and Defrag";
+
+Object.assign(T,{
+ '＋ 引数を追加':'+ Add parameter','引数（任意）':'Parameters (optional)','引数の名前':'Parameter name','例：距離':'e.g. Distance','削除':'Delete','マイブロックを編集':'Edit My Block','名前・引数を編集':'Edit name and parameters','変更を保存':'Save changes','引数は8個までです。':'You can add up to 8 parameters.',
+ '編集する定義が見つかりません。':'The definition to edit was not found.','引数の編集情報を確認してください。':'Check the parameter editing information.',
+ '使っている引数は削除できません。定義の中の引数ブロックを先に外してください。':'This parameter is in use. Remove its blocks from the definition first.',
+ '作成後は定義ブロックを右クリックし「名前・引数を編集」で変更できます。':'After creating a definition, right-click it and choose Edit name and parameters.',
+ '定義の中に命令をつなぎ、マイブロックの同じ名前のブロックをスタートにつなげて使います。':'Place commands inside the definition, then connect the matching My Block call to Start.'
+});
