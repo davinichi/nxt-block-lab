@@ -109,3 +109,18 @@ test('flyout variable dropdown filters using target workspace arguments',()=>{
  const w=new B.Workspace();const def=createMyBlock(w,{name:'Move',args:['distance']}),arg=def.getVarModels()[0],counter=w.getVariableMap().createVariable('counter');
  const fly=new B.Workspace();Object.defineProperty(fly,'isFlyout',{value:true});fly.targetWorkspace=w;fly.getVariableMap().createVariable(arg.getName(),'',arg.getId());fly.getVariableMap().createVariable(counter.getName(),'',counter.getId());const b=fly.newBlock('variables_get');b.setFieldValue(counter.getId(),'VAR');const options=b.getField('VAR').getOptions(false);assert.ok(options.some(x=>x[0]==='counter'));assert.ok(!options.some(x=>x[0]==='distance'));fly.dispose();w.dispose();
 });
+
+test('renamed and removed arguments leave no stale variables after save/load',()=>{
+ const w=new B.Workspace(),def=saveMyBlock(w,B,{name:'Move',rows:[{name:'oldDistance'},{name:'removed'}]}),ids=def.getVarModels().map(v=>v.getId());
+ const counter=w.getVariableMap().createVariable('counter'),getter=w.newBlock('variables_get');getter.setFieldValue(counter.getId(),'VAR');
+ saveMyBlock(w,B,{name:'Move',definitionId:def.id,rows:[{id:ids[0],name:'distance'}]});
+ const check=ws=>{assert.equal(ws.getVariableMap().getVariable('oldDistance',''),null);assert.equal(ws.getVariableMap().getVariable('removed',''),null);ws.registerToolboxCategoryCallback=(key,cb)=>{ws[key]=cb;};ws.registerButtonCallback=()=>{};installStructureWorkspace(ws,B);const flyout=JSON.stringify(ws.VARIABLE(ws));assert.ok(!flyout.includes('oldDistance'));assert.ok(!flyout.includes('removed'));const opts=ws.getBlockById(getter.id).getField('VAR').getOptions(false);assert.ok(!opts.some(x=>['oldDistance','removed','distance'].includes(x[0])));assert.ok(opts.some(x=>x[0]==='counter'));};
+ check(w);const copy=new B.Workspace();B.serialization.workspaces.load(B.serialization.workspaces.save(w),copy);check(copy);copy.dispose();
+ const id=def.getVarModels()[0].getId();saveMyBlock(w,B,{name:'Move',definitionId:def.id,rows:[{id,name:'distance2'}]});assert.equal(w.getVariableMap().getVariable('distance',''),null);saveMyBlock(w,B,{name:'Move',definitionId:def.id,rows:[]});assert.equal(w.getVariableMap().getVariable('distance2',''),null);w.dispose();
+});
+test('argument cleanup preserves shared definitions and ordinary variable uses',()=>{
+ const w=new B.Workspace(),a=saveMyBlock(w,B,{name:'A',rows:[{name:'shared'},{name:'global'}]}),ids=a.getVarModels().map(v=>v.getId()),b=saveMyBlock(w,B,{name:'B',rows:[{name:'shared'}]});
+ const get=w.newBlock('variables_get');get.setFieldValue(ids[1],'VAR');
+ saveMyBlock(w,B,{name:'A',definitionId:a.id,rows:[]});assert.equal(w.getVariableMap().getVariableById(ids[0]).getName(),'shared');assert.equal(w.getVariableMap().getVariableById(ids[1]).getName(),'global');assert.equal(b.getProcedureDef()[1][0],'shared');assert.equal(get.getField('VAR').getVariable().getName(),'global');
+ saveMyBlock(w,B,{name:'B',definitionId:b.id,rows:[]});assert.equal(w.getVariableMap().getVariableById(ids[0]),null);w.dispose();
+});

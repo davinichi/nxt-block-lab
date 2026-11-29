@@ -93,6 +93,13 @@ export function saveMyBlock(workspace,B,{name,rows,definitionId=null}){
     call.getInput('ARG'+i).connection.connect(child.outputConnection);child.initSvg?.();child.render?.();
    });
   }
+  // Retire only the old parameter models that no block still references.
+  // Shared arguments and genuine variable uses must survive this edit.
+  const referenced=new Set(workspace.getAllBlocks(false).flatMap(b=>(b.getVarModels?.()??[]).map(v=>v.getId())));
+  for(const id of oldIds){
+   const model=workspace.getVariableMap().getVariableById(id);
+   if(model&&!referenced.has(id))workspace.getVariableMap().deleteVariable(model);
+  }
   target.initSvg?.();target.render?.();return target;
  }catch(error){B.serialization.workspaces.load(backup,workspace);throw error;}
  finally{B.Events.setGroup(group);}
