@@ -32,7 +32,7 @@ export function run(program,options={}){
   // Ideal kinematic model of the documented NXT turn ratios; not a PID simulation.
   const pair=motors.filter(x=>x.run&&x.props[8]===2);
   if(pair.length===2&&pair.includes(m)&&m.props[7]){const ratio=m.props[7]*Math.sign(m.speed),leader=ratio<0?pair[0]:pair[1];if(m!==leader)effective*=1-Math.abs(ratio)/50;}
-  let delta=options.stalled?0:effective/100*ms*(options.motorRate?.({port:motors.indexOf(m),speed:effective})??1);if(!m.forever){const remaining=m.target-m.position;if(remaining*m.speed<=0){delta=0;m.run=0;m.runState=0;}else if(Math.abs(delta)>=Math.abs(remaining)){delta=remaining;m.run=0;m.runState=0;}}m.position+=delta;m.rotation+=delta;m.distance+=Math.abs(delta);}tick+=ms;if(tick>150000)throw Error('test time limit exceeded');}
+  let delta=options.stalled?0:effective/100*ms*(options.motorRate?.({port:motors.indexOf(m),speed:effective,tick})??1);if(!m.forever){const remaining=m.target-m.position;if(remaining*m.speed<=0){delta=0;m.run=0;m.runState=0;}else if(Math.abs(delta)>=Math.abs(remaining)){delta=remaining;m.run=0;m.runState=0;}}m.position+=delta;m.rotation+=delta;m.distance+=Math.abs(delta);}tick+=ms;if(tick>150000)throw Error('test time limit exceeded');}
  function integer(id){assert.ok(records[id].type>=1&&records[id].type<=6,`IO destination ${id} must be integer, got ${records[id].type}`);}
  while(pc<words.length&&!halted){if(++steps>(options.stepBudget??300000))throw Error('VM instruction budget exceeded');const head=words[pc],op=head&255,cc=head>>8&7,size=(head>>>12)===14?words[pc+1]:head>>>12,args=words.slice(pc+1,pc+size/2),[d,x,y]=args;let next=pc+size/2;assert.ok(size>=4&&size%2===0);const v=()=>get(x),w=()=>get(y);
  switch(op){

@@ -24,7 +24,7 @@ export function compile(program){
  const controls=[0,1,2].map(()=>({mode:temp('u8'),stop:temp('u8'),gains:[96,32,32].map(v=>a.scalar('u8',v))}));
  const portList=mask=>{if(!Number.isInteger(mask)||mask<1||mask>7)throw Error('NXTのモーターはA・B・Cから選んでください。');return [0,1,2].filter(p=>mask&(1<<p));};
  const syncMask=temp('u8'),syncRunMask=temp('u8'),syncRunSpeed=temp('s8');
- let tankLockHeld=false;const tank=hasTank?{mutex:a.scalar('mutex',0xffffffff),active:temp('u8'),finished:temp('u8'),left:temp('u8'),right:temp('u8'),ls:temp('s8'),rs:temp('s8'),lp:temp('s32'),rp:temp('s32'),error:temp(),generation:temp('u32')}:null;
+ let tankLockHeld=false;const tank=hasTank?{mutex:a.scalar('mutex',0xffffffff),active:temp('u8'),finished:temp('u8'),left:temp('u8'),right:temp('u8'),ls:temp('s8'),rs:temp('s8'),lp:temp('s32'),rp:temp('s32'),error:temp(),bias:temp(),lastTick:temp('u32'),generation:temp('u32')}:null;
  // BRAKE must use MOTORON + BRAKE, zero power, RUNNING. IDLE forces coast in firmware.
  const rawStop=(mask=7,coast=false)=>{for(const p of portList(mask))a.setOutput(c(p,'u8'),[[1,c(coast?0:3,'u8')],[2,zero],[5,zero],[6,c(coast?0:32,'u8')],[8,zero],[0,c(7,'u8')]]);};
  function releaseSync(mask){cancelTank(mask);for(const pair of [3,5,6].filter(p=>syncPairs.has(p)))if(pair&mask){const next=fresh('sync_keep');a.branch('!=',syncMask,c(pair),next);rawStop(pair);move(syncMask,zero);move(syncRunMask,zero);a.label(next);}}
@@ -39,14 +39,15 @@ export function compile(program){
   const product=temp('s32');for(const [next,old] of [[ls,tank.ls],[rs,tank.rs]]){a.emit(OP.MUL,product,next,old);a.branch('<=',product,zero,start);}
   move(tank.active,zero);a.emit(OP.ADD,tank.generation,tank.generation,one);
   const cross1=temp('s32'),cross2=temp('s32');a.emit(OP.MUL,cross1,ls,tank.rs);a.emit(OP.MUL,cross2,rs,tank.ls);a.branch('!=',cross1,cross2,reset);
-  move(tank.ls,ls);move(tank.rs,rs);move(tank.active,one);a.jump(done);
-  a.label(reset);move(tank.error,zero);a.emit(OP.GETOUT,tank.lp,tank.left,14);a.emit(OP.GETOUT,tank.rp,tank.right,14);move(tank.ls,ls);move(tank.rs,rs);move(tank.active,one);a.jump(done);}
-  a.label(start);releaseSync(7);rawStop(s.leftPort|s.rightPort);a.wait(c(1,'u32'));move(tank.left,c(left[0],'u8'));move(tank.right,c(right[0],'u8'));move(tank.ls,ls);move(tank.rs,rs);move(tank.error,zero);a.emit(OP.GETOUT,tank.lp,tank.left,14);a.emit(OP.GETOUT,tank.rp,tank.right,14);
+  move(tank.bias,zero);a.emit(OP.GETTICK,tank.lastTick);move(tank.ls,ls);move(tank.rs,rs);move(tank.active,one);a.jump(done);
+  a.label(reset);move(tank.error,zero);move(tank.bias,zero);a.emit(OP.GETTICK,tank.lastTick);a.emit(OP.GETOUT,tank.lp,tank.left,14);a.emit(OP.GETOUT,tank.rp,tank.right,14);move(tank.ls,ls);move(tank.rs,rs);move(tank.active,one);a.jump(done);}
+  a.label(start);releaseSync(7);rawStop(s.leftPort|s.rightPort);a.wait(c(1,'u32'));move(tank.left,c(left[0],'u8'));move(tank.right,c(right[0],'u8'));move(tank.ls,ls);move(tank.rs,rs);move(tank.error,zero);move(tank.bias,zero);a.emit(OP.GETTICK,tank.lastTick);a.emit(OP.GETOUT,tank.lp,tank.left,14);a.emit(OP.GETOUT,tank.rp,tank.right,14);
   for(const [p,speed] of [[left[0],ls],[right[0],rs]]){const skip=fresh('tank_stationary');a.branch('==',speed,zero,skip);a.setOutput(c(p,'u8'),[[1,c(7,'u8')],[2,speed],[5,limit],[6,c(32,'u8')],[7,zero],[8,one],[10,c(96,'u8')],[11,c(32,'u8')],[12,c(32,'u8')],[0,c(limit===zero?23:31,'u8')]]);a.label(skip);}
   a.emit(OP.ADD,tank.generation,tank.generation,one);move(tank.active,one);a.label(done);a.emit(OP.RELEASE,tank.mutex);tankLockHeld=false;
  }
  function tankController(){
   a.beginClump();const loop=fresh('tank_poll'),done=fresh('tank_finished'),unlock=fresh('tank_unlock');a.label(loop);a.wait(c(20,'u32'));a.emit(OP.ACQUIRE,tank.mutex);a.branch('!=',tank.finished,zero,done);a.branch('==',tank.active,zero,unlock);
+  const now=temp('u32'),dt=temp('u32');a.emit(OP.GETTICK,now);a.emit(OP.SUB,dt,now,tank.lastTick);move(tank.lastTick,now);const dtReady=fresh('tank_dt');a.branch('<=',dt,c(100),dtReady);move(dt,c(100));a.label(dtReady);
   const generation=temp('u32'),lp=temp('s32'),rp=temp('s32'),dl=temp(),dr=temp(),al=temp(),ar=temp(),scale=temp(),error=temp(),other=temp();move(generation,tank.generation);
   a.emit(OP.GETOUT,lp,tank.left,14);a.emit(OP.GETOUT,rp,tank.right,14);a.emit(OP.SUB,dl,lp,tank.lp);a.emit(OP.SUB,dr,rp,tank.rp);move(tank.lp,lp);move(tank.rp,rp);
   a.emit(OP.ABS,al,tank.ls);a.emit(OP.ABS,ar,tank.rs);move(scale,al);const max=fresh('tank_scale');a.branch('>=',al,ar,max);move(scale,ar);a.label(max);a.branch('==',scale,zero,unlock);
@@ -59,9 +60,21 @@ export function compile(program){
   // Preserve the requested speed: accelerate the lagging wheel first. Slow
   // the leading wheel only when that correction exceeds the 100% ceiling.
   const nl=temp(),nr=temp(),correction=temp(),overflow=temp(),leftBehind=fresh('tank_left_behind'),targetsReady=fresh('tank_targets');move(nl,al);move(nr,ar);
-  a.branch('==',al,zero,targetsReady);a.branch('==',ar,zero,targetsReady);a.emit(OP.MUL,correction,error,c(.25,'float'));a.branch('<',error,zero,leftBehind);
-  a.emit(OP.ADD,nr,ar,correction);a.branch('<=',nr,c(100),targetsReady);a.emit(OP.SUB,overflow,nr,c(100));a.emit(OP.MUL,overflow,overflow,ar);a.emit(OP.DIV,overflow,overflow,al);a.emit(OP.SUB,nl,al,overflow);a.jump(targetsReady);
-  a.label(leftBehind);a.emit(OP.SUB,nl,al,correction);a.branch('<=',nl,c(100),targetsReady);a.emit(OP.SUB,overflow,nl,c(100));a.emit(OP.MUL,overflow,overflow,al);a.emit(OP.DIV,overflow,overflow,ar);a.emit(OP.SUB,nr,ar,overflow);
+  a.branch('==',al,zero,targetsReady);a.branch('==',ar,zero,targetsReady);
+  // Equal-speed straight driving gets PI position feedback. Unequal-speed arcs
+  // and opposing-wheel turns keep the established proportional ratio controller.
+  const proportional=fresh('tank_proportional'),corrected=fresh('tank_corrected'),integralReady=fresh('tank_integral_ready');
+  const product=temp(),magnitude=temp(),candidate=temp(),increment=temp(),previousBias=temp();
+  move(previousBias,tank.bias);a.branch('!=',al,ar,proportional);a.emit(OP.MUL,product,tank.ls,tank.rs);a.branch('<=',product,zero,proportional);
+  a.emit(OP.ABS,magnitude,error);a.branch('>',magnitude,c(20),integralReady);
+  // 0.40 percentage points / degree / second, using elapsed time. Bound stored
+  // trim to +/-5 points; large errors use P alone to avoid startup/stall windup.
+  a.emit(OP.MUL,increment,error,dt);a.emit(OP.MUL,increment,increment,c(.0004,'float'));a.emit(OP.ADD,candidate,tank.bias,increment);clamp(candidate,-5,5);move(tank.bias,candidate);a.jump(integralReady);
+  a.label(integralReady);a.emit(OP.MUL,correction,error,c(.75,'float'));a.emit(OP.ADD,correction,correction,tank.bias);a.jump(corrected);
+  a.label(proportional);move(tank.bias,zero);move(previousBias,zero);a.emit(OP.MUL,correction,error,c(.25,'float'));
+  a.label(corrected);a.branch('<',correction,zero,leftBehind);
+  a.emit(OP.ADD,nr,ar,correction);a.branch('<=',nr,c(100),targetsReady);{const antiWindup=fresh('tank_anti_windup');a.emit(OP.MUL,product,error,correction);a.branch('<=',product,zero,antiWindup);move(tank.bias,previousBias);a.label(antiWindup);}a.emit(OP.SUB,overflow,nr,c(100));a.emit(OP.MUL,overflow,overflow,ar);a.emit(OP.DIV,overflow,overflow,al);a.emit(OP.SUB,nl,al,overflow);a.jump(targetsReady);
+  a.label(leftBehind);a.emit(OP.SUB,nl,al,correction);a.branch('<=',nl,c(100),targetsReady);{const antiWindup=fresh('tank_anti_windup');a.emit(OP.MUL,product,error,correction);a.branch('<=',product,zero,antiWindup);move(tank.bias,previousBias);a.label(antiWindup);}a.emit(OP.SUB,overflow,nl,c(100));a.emit(OP.MUL,overflow,overflow,al);a.emit(OP.DIV,overflow,overflow,ar);a.emit(OP.SUB,nr,ar,overflow);
   a.label(targetsReady);
   for(const [port,target,next] of [[tank.left,tank.ls,nl],[tank.right,tank.rs,nr]]){
    const skip=fresh('tank_zero'),speed=temp('s8'),state=temp('u8');a.branch('==',target,zero,skip);a.emit(OP.GETOUT,state,port,6);a.branch('==',state,zero,skip);clamp(next,0,100);
