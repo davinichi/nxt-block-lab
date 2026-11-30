@@ -27,14 +27,15 @@ test('events remain active after all starts finish',()=>{
 test('shared initialization occurs before secondary start and is not repeated',()=>{
  const r=run({init:[{type:'set',name:'v',value:660}],main:[wait(.1)],parallel:[[{type:'tone',frequency:{var:'v'},ms:20}]]});assert.equal(r.tones[0].hz,660);
 });
-test('tank feedback survives another start ending and stops when all finish',()=>{
- const r=run({main:[wait(.05)],parallel:[[tank,wait(1)]]});assert(r.events.some(e=>e.flags===2&&e.tick>900));assert(r.motors[1].distance>599);assert(r.motors.every(m=>!m.run));assert.equal(r.halted,'STOP');
+test('native movement survives another start ending and stops when all finish',()=>{
+ const r=run({main:[wait(.05)],parallel:[[tank,wait(1)]]});assert(!r.events.some(e=>!e.run&&e.tick>1&&e.tick<1001));assert(r.motors[1].distance>599);assert(r.motors.every(m=>!m.run));assert.equal(r.halted,'STOP');
 });
 test('a motor command from a finished start continues while another waits',()=>{
  const r=run({main:[tank],parallel:[[wait(1)]]});assert(r.motors[1].distance>=599);assert(r.motors.every(m=>!m.run));
 });
 test('parallel task limit includes starts, events and ratio controller',()=>{
  assert.throws(()=>compile({main:[],parallel:Array.from({length:32},()=>[])}),/合計32/);
- assert.throws(()=>compile({main:[tank],parallel:Array.from({length:31},()=>[])}),/31個/);
+ assert.doesNotThrow(()=>compile({main:[tank],parallel:Array.from({length:31},()=>[])}));
+ assert.throws(()=>compile({main:[{type:'motorDistance',leftPort:2,rightPort:4,speed:30,degrees:90}],parallel:Array.from({length:31},()=>[])}),/31個/);
  const result=run({main:[],parallel:Array.from({length:31},()=>[])});assert.equal(result.halted,'STOP');
 });

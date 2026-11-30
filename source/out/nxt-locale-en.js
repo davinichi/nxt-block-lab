@@ -305,3 +305,5 @@ Object.assign(T,{
  '加速・減速の使い方':'Using acceleration and deceleration',
  'モーターと動きにある共通設定ブロックで、台形・S字・なしと加速・減速時間を選べます。角度・回転数・時間・距離・旋回に適用し、回し続ける・即時停止には適用しません。':'Choose trapezoid, S-curve or off and ramp times using the shared block in Motors or Movement. Applies to finite angle, rotation, time, distance and turn commands, excluding continuous motion and immediate stop.'
 });
+
+Object.assign(T,{'はじめてガイド':'Getting started','ChromebookのBluetooth接続を図で見る':'Illustrated Chromebook Bluetooth guide','：Chromebookの画面の例を見ながら、音を鳴らすまで進めます。':': Follow illustrated Chromebook steps to play your first sound.'});

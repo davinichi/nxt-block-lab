@@ -67,7 +67,7 @@ test('PID line sample corrects both sides, bounds output and stops after 20 seco
   const w=new B.Workspace();B.serialization.workspaces.load(sample('linePid'),w);const p=workspaceProgram(w);
   const result=runPidSample(p,{sensor:()=>measured,stepBudget:2000000});
   const left=result.events.find(e=>e.port===1&&e.run&&e.speed>0),right=result.events.find(e=>e.port===2&&e.run&&e.speed>0);
-  assert(left&&right);if(measured<45)assert(left.speed<right.speed);else if(measured>45)assert(left.speed>right.speed);else assert.equal(left.speed,right.speed);
+  assert(left&&right);assert.equal(left.reg,2);assert.equal(right.reg,2);if(measured<45)assert(left.turn>0);else if(measured>45)assert(left.turn<0);else assert.equal(left.turn,0);
   assert(result.events.every(e=>Math.abs(e.speed)<=100));assert(result.motors.every(m=>!m.run));assert(result.tick>=20000&&result.tick<21000);
   assert(compile(p).bytes<50000);w.dispose();
  }

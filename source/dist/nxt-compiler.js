@@ -7,13 +7,28 @@ const modes={touch:[1,32],light:[5,128],ambient:[6,128],sound:[7,128],distance:[
 // Application ceiling, not a universal NXT hardware maximum. RXE structural
 // limits are checked separately; the brick must have enough contiguous flash.
 export const MAX_PROGRAM_BYTES=64000;
+// Fold literal straight movement to the blue native-sync path. Other continuous
+// movement uses the same regulator with a runtime steering ratio; equality never
+// changes the regulator or inserts a stop during line following.
+function nativeStraightMovement(value){
+ if(Array.isArray(value))return value.map(nativeStraightMovement);
+ if(!value||typeof value!=='object')return value;
+ if(['motorTank','tank'].includes(value.type)&&typeof value.leftSpeed==='number'&&value.leftSpeed===value.rightSpeed){
+  const left=value.type==='tank'?2:value.leftPort,right=value.type==='tank'?4:value.rightPort;
+  if(![1,2,4].includes(left)||![1,2,4].includes(right)||left===right)throw Error('左右に異なるモーター1個ずつを指定してください。');
+  if(!Number.isFinite(value.leftSpeed)||Math.abs(value.leftSpeed)>100)throw Error('左の速さは-100〜100で指定してください。');
+  return {type:'motorSync',action:'run',ports:left|right,speed:value.leftSpeed};
+ }
+ return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,nativeStraightMovement(item)]));
+}
 export function compile(program){
  if(!program||!Array.isArray(program.main))throw Error('プログラム形式が正しくありません。');
+ program=nativeStraightMovement(program);
  const events=program.events??[];if(!Array.isArray(events)||events.length>31)throw Error('イベントは31個までです。');
  const parallel=program.parallel??[];if(!Array.isArray(parallel)||parallel.some(x=>!Array.isArray(x)))throw Error('プログラム形式が正しくありません。');
  if(!events.length&&!parallel.length)program=specializePorts(program);
  let hasRamp=false;const findRamp=x=>{if(!x||typeof x!=='object')return;if(x.type==='ramp')hasRamp=true;for(const v of Object.values(x))if(v&&typeof v==='object')findRamp(v);};findRamp(program);
- let hasTank=false;const syncPairs=new Set();const findSync=x=>{if(!x||typeof x!=='object')return;if(x.type==='motorSync'){syncPairs.add(x.ports);if(hasRamp&&x.action!=='run')hasTank=true;}if(x.type==='motorTank'||x.type==='tank'||x.type==='motorDistance'||(x.type==='motorSync'&&x.speedRegulated))hasTank=true;for(const v of Object.values(x))if(v&&typeof v==='object')findSync(v);};findSync(program);if(hasTank&&events.length>30)throw Error('左右の速度制御を使う場合、イベントは30個までです。');
+ let hasTank=false;const syncPairs=new Set();const findSync=x=>{if(!x||typeof x!=='object')return;if(x.type==='motorSync'){syncPairs.add(x.ports);if(hasRamp&&x.action!=='run')hasTank=true;}if(x.type==='motorTank'||x.type==='tank')syncPairs.add(x.type==='tank'?6:x.leftPort|x.rightPort);if(x.type==='motorDistance'||(x.type==='motorSync'&&x.speedRegulated))hasTank=true;for(const v of Object.values(x))if(v&&typeof v==='object')findSync(v);};findSync(program);if(hasTank&&events.length>30)throw Error('左右の速度制御を使う場合、イベントは30個までです。');
  if(1+parallel.length+events.length+(hasTank?1:0)>32)throw Error('スタートとイベントは合計32個までです（左右速度比の補正を使う場合は31個）。');
  const a=new RXE(),vars=new Map(),sensors=new Map();let serial=0,nodes=0;
  const fresh=p=>p+'_'+serial++,c=(x,t='s32')=>a.constant(x,t),temp=(t='float')=>a.scalar(t),zero=c(0),one=c(1);
@@ -23,13 +38,35 @@ export function compile(program){
  const ramp=hasRamp?{mode:temp('u8'),up:temp(),down:temp(),mutex:a.scalar('mutex',0xffffffff)}:null;
  const controls=[0,1,2].map(()=>({mode:temp('u8'),stop:temp('u8'),gains:[96,32,32].map(v=>a.scalar('u8',v))}));
  const portList=mask=>{if(!Number.isInteger(mask)||mask<1||mask>7)throw Error('NXTのモーターはA・B・Cから選んでください。');return [0,1,2].filter(p=>mask&(1<<p));};
- const syncMask=temp('u8'),syncRunMask=temp('u8'),syncRunSpeed=temp('s8');
- let tankLockHeld=false;const tank=hasTank?{mutex:a.scalar('mutex',0xffffffff),active:temp('u8'),finished:temp('u8'),left:temp('u8'),right:temp('u8'),ls:temp('s8'),rs:temp('s8'),lp:temp('s32'),rp:temp('s32'),error:temp(),bias:temp(),lastTick:temp('u32'),generation:temp('u32')}:null;
+ const syncMask=temp('u8'),syncRunMask=temp('u8'),syncRunSpeed=temp('s8'),syncRunTurn=temp('s8');
+ let tankLockHeld=false;const tank=hasTank?{mutex:a.scalar('mutex',0xffffffff),active:temp('u8'),finished:temp('u8'),left:temp('u8'),right:temp('u8'),ls:temp('s8'),rs:temp('s8'),lp:temp('s32'),rp:temp('s32'),error:temp(),generation:temp('u32')}:null;
  // BRAKE must use MOTORON + BRAKE, zero power, RUNNING. IDLE forces coast in firmware.
  const rawStop=(mask=7,coast=false)=>{for(const p of portList(mask))a.setOutput(c(p,'u8'),[[1,c(coast?0:3,'u8')],[2,zero],[5,zero],[6,c(coast?0:32,'u8')],[8,zero],[0,c(7,'u8')]]);};
  function releaseSync(mask){cancelTank(mask);for(const pair of [3,5,6].filter(p=>syncPairs.has(p)))if(pair&mask){const next=fresh('sync_keep');a.branch('!=',syncMask,c(pair),next);rawStop(pair);move(syncMask,zero);move(syncRunMask,zero);a.label(next);}}
  // Ratio feedback owns a pair until a command touches either wheel.
  function cancelTank(mask,brake=true){if(!tank)return;if(!tankLockHeld)a.emit(OP.ACQUIRE,tank.mutex);const done=fresh('tank_keep'),cancel=fresh('tank_cancel');a.branch('==',tank.active,zero,done);for(const p of portList(mask)){a.branch('==',tank.left,c(p),cancel);a.branch('==',tank.right,c(p),cancel);}a.jump(done);a.label(cancel);move(tank.active,zero);a.emit(OP.ADD,tank.generation,tank.generation,one);if(brake)for(const port of [tank.left,tank.right])a.setOutput(port,[[1,c(3,'u8')],[2,zero],[5,zero],[6,c(32,'u8')],[8,zero],[0,c(7,'u8')]]);a.label(done);if(!tankLockHeld)a.emit(OP.RELEASE,tank.mutex);}
+ // Continuous tank commands stay in REG_SYNC, including runtime expressions.
+ // Firmware steering is in ascending physical port order, not robot left/right.
+ function continuousTank(s){
+  const left=portList(s.leftPort),right=portList(s.rightPort);if(left.length!==1||right.length!==1||left[0]===right[0])throw Error('左右に異なるモーター1個ずつを指定してください。');
+  const ls=checked(s.leftSpeed,-100,100,'左の速さ','s8'),rs=checked(s.rightSpeed,-100,100,'右の速さ','s8');
+  const low=left[0]<right[0]?ls:rs,high=left[0]<right[0]?rs:ls,ps=portList(s.leftPort|s.rightPort),mask=c(s.leftPort|s.rightPort);
+  const al=temp('s32'),ar=temp('s32'),magnitude=temp('s32'),speed=temp('s8'),turn=temp('s8'),ratio=temp(),delta=temp('s32');
+  const chosen=fresh('steer_chosen'),positive=fresh('steer_positive'),rounded=fresh('steer_rounded'),start=fresh('steer_start'),update=fresh('steer_update'),stopPair=fresh('steer_stop'),done=fresh('steer_done');
+  a.emit(OP.ABS,al,low);a.emit(OP.ABS,ar,high);move(speed,low);move(magnitude,al);
+  a.branch('>=',al,ar,chosen);move(speed,high);move(magnitude,ar);a.label(chosen);
+  a.branch('==',magnitude,zero,stopPair);
+  // turn = 50 * (high-port speed - low-port speed) / max(abs(speeds)).
+  // Signed nearest-integer rounding: native steering has 1% resolution.
+  a.emit(OP.SUB,delta,high,low);a.emit(OP.MUL,ratio,delta,c(50));a.emit(OP.DIV,ratio,ratio,magnitude);
+  a.branch('>=',delta,zero,positive);a.emit(OP.SUB,ratio,ratio,c(.5,'float'));a.jump(rounded);a.label(positive);a.emit(OP.ADD,ratio,ratio,c(.5,'float'));a.label(rounded);move(turn,ratio);
+  a.branch('!=',syncRunMask,mask,start);a.branch('!=',speed,syncRunSpeed,update);a.branch('==',turn,syncRunTurn,done);
+  a.label(update);for(const p of ps)a.setOutput(c(p,'u8'),[[2,speed],[7,turn],[0,c(2,'u8')]]);a.jump(done+'store');
+  a.label(start);releaseSync(7);rawStop(s.leftPort|s.rightPort);a.wait(c(1,'u32'));
+  for(const p of ps)a.setOutput(c(p,'u8'),[[1,c(7,'u8')],[2,speed],[5,zero],[6,c(32,'u8')],[7,turn],[8,c(2,'u8')],[10,c(96,'u8')],[11,c(32,'u8')],[12,c(32,'u8')],[0,c(63,'u8')]]);
+  a.label(done+'store');move(syncMask,mask);move(syncRunMask,mask);move(syncRunSpeed,speed);move(syncRunTurn,turn);a.jump(done);
+  a.label(stopPair);releaseSync(s.leftPort|s.rightPort);rawStop(s.leftPort|s.rightPort);a.label(done);
+ }
  function motorTank(s,limit=zero,fixedSpeed){
   const left=portList(s.leftPort),right=portList(s.rightPort);if(left.length!==1||right.length!==1||left[0]===right[0])throw Error('左右に異なるモーター1個ずつを指定してください。');
   const ls=(Array.isArray(fixedSpeed)?fixedSpeed[0]:fixedSpeed)??checked(s.leftSpeed,-100,100,'左の速さ','s8'),rs=(Array.isArray(fixedSpeed)?fixedSpeed[1]:fixedSpeed)??checked(s.rightSpeed,-100,100,'右の速さ','s8'),start=fresh('tank_start'),update=fresh('tank_update'),reset=fresh('tank_rebase'),done=fresh('tank_done');
@@ -39,15 +76,14 @@ export function compile(program){
   const product=temp('s32');for(const [next,old] of [[ls,tank.ls],[rs,tank.rs]]){a.emit(OP.MUL,product,next,old);a.branch('<=',product,zero,start);}
   move(tank.active,zero);a.emit(OP.ADD,tank.generation,tank.generation,one);
   const cross1=temp('s32'),cross2=temp('s32');a.emit(OP.MUL,cross1,ls,tank.rs);a.emit(OP.MUL,cross2,rs,tank.ls);a.branch('!=',cross1,cross2,reset);
-  move(tank.bias,zero);a.emit(OP.GETTICK,tank.lastTick);move(tank.ls,ls);move(tank.rs,rs);move(tank.active,one);a.jump(done);
-  a.label(reset);move(tank.error,zero);move(tank.bias,zero);a.emit(OP.GETTICK,tank.lastTick);a.emit(OP.GETOUT,tank.lp,tank.left,14);a.emit(OP.GETOUT,tank.rp,tank.right,14);move(tank.ls,ls);move(tank.rs,rs);move(tank.active,one);a.jump(done);}
-  a.label(start);releaseSync(7);rawStop(s.leftPort|s.rightPort);a.wait(c(1,'u32'));move(tank.left,c(left[0],'u8'));move(tank.right,c(right[0],'u8'));move(tank.ls,ls);move(tank.rs,rs);move(tank.error,zero);move(tank.bias,zero);a.emit(OP.GETTICK,tank.lastTick);a.emit(OP.GETOUT,tank.lp,tank.left,14);a.emit(OP.GETOUT,tank.rp,tank.right,14);
+  move(tank.ls,ls);move(tank.rs,rs);move(tank.active,one);a.jump(done);
+  a.label(reset);move(tank.error,zero);a.emit(OP.GETOUT,tank.lp,tank.left,14);a.emit(OP.GETOUT,tank.rp,tank.right,14);move(tank.ls,ls);move(tank.rs,rs);move(tank.active,one);a.jump(done);}
+  a.label(start);releaseSync(7);rawStop(s.leftPort|s.rightPort);a.wait(c(1,'u32'));move(tank.left,c(left[0],'u8'));move(tank.right,c(right[0],'u8'));move(tank.ls,ls);move(tank.rs,rs);move(tank.error,zero);a.emit(OP.GETOUT,tank.lp,tank.left,14);a.emit(OP.GETOUT,tank.rp,tank.right,14);
   for(const [p,speed] of [[left[0],ls],[right[0],rs]]){const skip=fresh('tank_stationary');a.branch('==',speed,zero,skip);a.setOutput(c(p,'u8'),[[1,c(7,'u8')],[2,speed],[5,limit],[6,c(32,'u8')],[7,zero],[8,one],[10,c(96,'u8')],[11,c(32,'u8')],[12,c(32,'u8')],[0,c(limit===zero?23:31,'u8')]]);a.label(skip);}
   a.emit(OP.ADD,tank.generation,tank.generation,one);move(tank.active,one);a.label(done);a.emit(OP.RELEASE,tank.mutex);tankLockHeld=false;
  }
  function tankController(){
   a.beginClump();const loop=fresh('tank_poll'),done=fresh('tank_finished'),unlock=fresh('tank_unlock');a.label(loop);a.wait(c(20,'u32'));a.emit(OP.ACQUIRE,tank.mutex);a.branch('!=',tank.finished,zero,done);a.branch('==',tank.active,zero,unlock);
-  const now=temp('u32'),dt=temp('u32');a.emit(OP.GETTICK,now);a.emit(OP.SUB,dt,now,tank.lastTick);move(tank.lastTick,now);const dtReady=fresh('tank_dt');a.branch('<=',dt,c(100),dtReady);move(dt,c(100));a.label(dtReady);
   const generation=temp('u32'),lp=temp('s32'),rp=temp('s32'),dl=temp(),dr=temp(),al=temp(),ar=temp(),scale=temp(),error=temp(),other=temp();move(generation,tank.generation);
   a.emit(OP.GETOUT,lp,tank.left,14);a.emit(OP.GETOUT,rp,tank.right,14);a.emit(OP.SUB,dl,lp,tank.lp);a.emit(OP.SUB,dr,rp,tank.rp);move(tank.lp,lp);move(tank.rp,rp);
   a.emit(OP.ABS,al,tank.ls);a.emit(OP.ABS,ar,tank.rs);move(scale,al);const max=fresh('tank_scale');a.branch('>=',al,ar,max);move(scale,ar);a.label(max);a.branch('==',scale,zero,unlock);
@@ -60,21 +96,9 @@ export function compile(program){
   // Preserve the requested speed: accelerate the lagging wheel first. Slow
   // the leading wheel only when that correction exceeds the 100% ceiling.
   const nl=temp(),nr=temp(),correction=temp(),overflow=temp(),leftBehind=fresh('tank_left_behind'),targetsReady=fresh('tank_targets');move(nl,al);move(nr,ar);
-  a.branch('==',al,zero,targetsReady);a.branch('==',ar,zero,targetsReady);
-  // Equal-speed straight driving gets PI position feedback. Unequal-speed arcs
-  // and opposing-wheel turns keep the established proportional ratio controller.
-  const proportional=fresh('tank_proportional'),corrected=fresh('tank_corrected'),integralReady=fresh('tank_integral_ready');
-  const product=temp(),magnitude=temp(),candidate=temp(),increment=temp(),previousBias=temp();
-  move(previousBias,tank.bias);a.branch('!=',al,ar,proportional);a.emit(OP.MUL,product,tank.ls,tank.rs);a.branch('<=',product,zero,proportional);
-  a.emit(OP.ABS,magnitude,error);a.branch('>',magnitude,c(20),integralReady);
-  // 0.40 percentage points / degree / second, using elapsed time. Bound stored
-  // trim to +/-5 points; large errors use P alone to avoid startup/stall windup.
-  a.emit(OP.MUL,increment,error,dt);a.emit(OP.MUL,increment,increment,c(.0004,'float'));a.emit(OP.ADD,candidate,tank.bias,increment);clamp(candidate,-5,5);move(tank.bias,candidate);a.jump(integralReady);
-  a.label(integralReady);a.emit(OP.MUL,correction,error,c(.75,'float'));a.emit(OP.ADD,correction,correction,tank.bias);a.jump(corrected);
-  a.label(proportional);move(tank.bias,zero);move(previousBias,zero);a.emit(OP.MUL,correction,error,c(.25,'float'));
-  a.label(corrected);a.branch('<',correction,zero,leftBehind);
-  a.emit(OP.ADD,nr,ar,correction);a.branch('<=',nr,c(100),targetsReady);{const antiWindup=fresh('tank_anti_windup');a.emit(OP.MUL,product,error,correction);a.branch('<=',product,zero,antiWindup);move(tank.bias,previousBias);a.label(antiWindup);}a.emit(OP.SUB,overflow,nr,c(100));a.emit(OP.MUL,overflow,overflow,ar);a.emit(OP.DIV,overflow,overflow,al);a.emit(OP.SUB,nl,al,overflow);a.jump(targetsReady);
-  a.label(leftBehind);a.emit(OP.SUB,nl,al,correction);a.branch('<=',nl,c(100),targetsReady);{const antiWindup=fresh('tank_anti_windup');a.emit(OP.MUL,product,error,correction);a.branch('<=',product,zero,antiWindup);move(tank.bias,previousBias);a.label(antiWindup);}a.emit(OP.SUB,overflow,nl,c(100));a.emit(OP.MUL,overflow,overflow,al);a.emit(OP.DIV,overflow,overflow,ar);a.emit(OP.SUB,nr,ar,overflow);
+  a.branch('==',al,zero,targetsReady);a.branch('==',ar,zero,targetsReady);a.emit(OP.MUL,correction,error,c(.25,'float'));a.branch('<',error,zero,leftBehind);
+  a.emit(OP.ADD,nr,ar,correction);a.branch('<=',nr,c(100),targetsReady);a.emit(OP.SUB,overflow,nr,c(100));a.emit(OP.MUL,overflow,overflow,ar);a.emit(OP.DIV,overflow,overflow,al);a.emit(OP.SUB,nl,al,overflow);a.jump(targetsReady);
+  a.label(leftBehind);a.emit(OP.SUB,nl,al,correction);a.branch('<=',nl,c(100),targetsReady);a.emit(OP.SUB,overflow,nl,c(100));a.emit(OP.MUL,overflow,overflow,al);a.emit(OP.DIV,overflow,overflow,ar);a.emit(OP.SUB,nr,ar,overflow);
   a.label(targetsReady);
   for(const [port,target,next] of [[tank.left,tank.ls,nl],[tank.right,tank.rs,nr]]){
    const skip=fresh('tank_zero'),speed=temp('s8'),state=temp('u8');a.branch('==',target,zero,skip);a.emit(OP.GETOUT,state,port,6);a.branch('==',state,zero,skip);clamp(next,0,100);
@@ -200,7 +224,7 @@ export function compile(program){
    if(s.action==='angle'||s.action==='rotation')limit=checked(s.action==='angle'?s.degrees:{op:'mul',left:s.rotations,right:360},0,36000,'同期の回転角度','u32');
    // Reissuing a continuous straight command must not brake or reset sync feedback.
    // Finite moves, a new pair, zero power and direction changes still start afresh.
-   if(s.action==='run'&&ratio===0){const start=fresh('sync_run_start'),sign=temp('s32');a.branch('!=',syncRunMask,c(s.ports),start);a.emit(OP.MUL,sign,speed,syncRunSpeed);a.branch('<=',sign,zero,start);a.branch('==',speed,syncRunSpeed,done);for(const p of ps)a.setOutput(c(p,'u8'),[[2,speed],[0,c(2,'u8')]]);move(syncRunSpeed,speed);a.jump(done);a.label(start);}
+   if(s.action==='run'&&ratio===0){const start=fresh('sync_run_start'),sign=temp('s32');a.branch('!=',syncRunMask,c(s.ports),start);a.emit(OP.MUL,sign,speed,syncRunSpeed);a.branch('<=',sign,zero,start);const update=fresh('sync_run_update');a.branch('!=',speed,syncRunSpeed,update);a.branch('==',syncRunTurn,zero,done);a.label(update);for(const p of ps)a.setOutput(c(p,'u8'),[[2,speed],[7,zero],[0,c(2,'u8')]]);move(syncRunSpeed,speed);move(syncRunTurn,zero);a.jump(done);a.label(start);}
    releaseSync(7);rawStop(s.ports);a.wait(c(1,'u32'));
    if(ms!==undefined)a.branch('==',ms,zero,done);
    if(limit!==zero){a.branch('==',limit,zero,done);a.branch('==',speed,zero,fail);}
@@ -212,7 +236,7 @@ export function compile(program){
    // The ascending physical port order is separate from the robot's left/right setup.
    const reverseSpeed=regulated?temp('s8'):null;if(regulated){a.emit(OP.NEG,reverseSpeed,speed);const values=ratio<0?[speed,pivot?zero:reverseSpeed]:[pivot?zero:reverseSpeed,speed];motorTank({leftPort:1<<ps[0],rightPort:1<<ps[1]},zero,values);}
    else for(const p of driven)a.setOutput(c(p,'u8'),[[1,c(7,'u8')],[2,speed],[5,watch.length?zero:limit],[6,c(32,'u8')],[7,pivot?zero:turnValue],[8,c(pivot?1:2,'u8')],[10,c(96,'u8')],[11,c(32,'u8')],[12,c(32,'u8')],[0,c(63,'u8')]]);
-   move(syncMask,c(pivot||regulated?0:s.ports));move(syncRunMask,c(s.action==='run'&&ratio===0?s.ports:0));move(syncRunSpeed,speed);
+   move(syncMask,c(pivot||regulated?0:s.ports));move(syncRunMask,c(s.action==='run'&&ratio===0?s.ports:0));move(syncRunSpeed,speed);move(syncRunTurn,turnValue);
    if(ms!==undefined)a.wait(ms);
    if(watch.length){
     // Differential wheel travel measures heading, including any pivot-wheel drift.
@@ -273,8 +297,8 @@ export function compile(program){
    for(const mask of [s.leftPort,s.rightPort]){const p=portList(mask)[0];a.emit(OP.GETOUT,state,c(p,'u8'),6);a.branch('!=',state,zero,loop);}
    a.label(done);finishMotor(s.leftPort|s.rightPort);break;
   }
-  case 'motorTank':motorTank(s);break;
-  case 'tank':motorTank({...s,leftPort:2,rightPort:4});break;
+  case 'motorTank':continuousTank(s);break;
+  case 'tank':continuousTank({...s,leftPort:2,rightPort:4});break;
   case 'stop':stop(s.ports??7,s.mode==='coast');break;
   case 'wait':waitSeconds(s.seconds);break;
   case 'tone':{const hz=checked(s.frequency,220,14000,'周波数','u16'),ms=checked(s.ms,0,10000,'音の長さ（ミリ秒）','u16'),t=a.cluster([{type:'s8'},{type:'u16'},{type:'u16'},{type:'u8'},{type:'u8',value:2}]);move(t.fields[1],hz);move(t.fields[2],ms);a.syscall(10,t);a.wait(ms);break;}

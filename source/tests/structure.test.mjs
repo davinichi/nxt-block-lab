@@ -36,6 +36,15 @@ test('straight synchronization is automatic and preserved in saved work',()=>{co
 test('synchronized turn reverses correctly and stalled turn times out',()=>{for(const ratio of [-100,100,-50,50]){const r=runRxe([{type:'motorSync',action:'angle',ports:6,speed:-30,degrees:90,turnRatio:ratio}]);assert.equal(r.halted,'FINCLUMP');assert.equal(Math.sign(r.motors[ratio<0?1:2].rotation),-1);}const r=runRxe([{type:'motorSync',action:'angle',ports:6,speed:30,degrees:90,turnRatio:-100}],{stalled:true});assert.equal(r.halted,'STOP');assert(r.motors.every(m=>!m.run));});
 
 
+for(const [left,right] of [[1,2],[1,4],[2,1],[2,4],[4,1],[4,2]])test(`same-speed Blockly movement selects native synchronization ${left}/${right}`,()=>{
+ const n=NUM=>({shadow:{type:'math_number',fields:{NUM}}}),w=new B.Workspace();
+ const data={blocks:{languageVersion:0,blocks:[{type:'ev3_start',next:{block:{type:'nxt_movement_setup',fields:{LEFT_PORT:String(left),RIGHT_PORT:String(right)},next:{block:{type:'nxt_movement_tank',inputs:{LEFT_SPEED:n(80),RIGHT_SPEED:n(80)},next:{block:{type:'ev3_wait_seconds',inputs:{SECONDS:n(1)}}}}}}}}]}};
+ B.serialization.workspaces.load(data,w);const p=parse(w),r=runRxe(p),active=r.events.filter(e=>e.run);
+ assert(active.length>0&&active.every(e=>e.reg===2&&e.speed===80));
+ assert.deepEqual([...new Set(active.map(e=>e.port))].sort(),[Math.log2(left),Math.log2(right)].sort());
+ const copy=new B.Workspace();B.serialization.workspaces.load(B.serialization.workspaces.save(w),copy);assert.deepEqual(compile(parse(copy)).data,compile(p).data);w.dispose();copy.dispose();
+});
+
 for(const [left,right] of [[1,2],[1,4],[2,1],[2,4],[4,1],[4,2]])test(`left/right movement block compiles ratio control and survives save/load ${left}/${right}`,()=>{
  const n=NUM=>({shadow:{type:'math_number',fields:{NUM}}}),w=new B.Workspace();
  const data={blocks:{languageVersion:0,blocks:[{type:'ev3_start',next:{block:{type:'nxt_movement_setup',fields:{LEFT_PORT:String(left),RIGHT_PORT:String(right)},next:{block:{type:'nxt_movement_tank',inputs:{LEFT_SPEED:n(60),RIGHT_SPEED:n(30)},next:{block:{type:'ev3_wait_seconds',inputs:{SECONDS:n(1)}}}}}}}}]}};
