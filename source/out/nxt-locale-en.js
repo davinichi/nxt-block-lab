@@ -309,3 +309,5 @@ Object.assign(T,{
 Object.assign(T,{'はじめてガイド':'Getting started','ChromebookのBluetooth接続を図で見る':'Illustrated Chromebook Bluetooth guide','：Chromebookの画面の例を見ながら、音を鳴らすまで進めます。':': Follow illustrated Chromebook steps to play your first sound.'});
 
 Object.assign(T,{'モーター・センサーを試すガイド':'Motor and sensor getting-started guide'});
+
+Object.assign(T,{'接続ヘルプ':'Connection help'});

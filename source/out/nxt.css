@@ -21,3 +21,5 @@
 /* Touch-friendly transfer controls: larger targets and separate rows. */
 #transfer,#transferRun,#stopProgram{display:block;min-height:48px;width:100%;padding:12px 14px;margin-top:14px;margin-bottom:0;touch-action:manipulation}
 #stopProgram{margin-top:20px;margin-bottom:14px}
+
+#connectionHelp{margin:8px 0;border-top:1px solid #d6e0e5;border-bottom:1px solid #d6e0e5}#connectionHelp>summary{min-height:44px;display:list-item;align-content:center;cursor:pointer;font-weight:600;padding:10px 4px;box-sizing:border-box}#connectionHelp[open]{padding-bottom:10px}#connectionHelp p{margin:8px 0}#connectionHelp a{display:inline-block;padding:5px 0}
