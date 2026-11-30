@@ -15,3 +15,5 @@
 .myblock-argument{display:flex;align-items:center;gap:8px;margin:8px 0}.myblock-argument input{flex:1;min-width:0}.myblock-argument button{flex:none}#myBlockDialog{max-height:85vh;overflow:auto}
 
 .beginner-guide-link{display:inline-block;border:1px solid #e0b8c2;border-radius:7px;background:#fff1f4;color:#823145;padding:8px 12px;text-decoration:none;font-size:16px;font-weight:700;white-space:nowrap}
+
+#connect{background:#b52b34;border-color:#b52b34;color:#fff}#connect:hover:not(:disabled){background:#92212a;border-color:#92212a}

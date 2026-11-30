@@ -1,4 +1,4 @@
-# NXT Block Lab（NBL）0.3.41
+# NXT Block Lab（NBL）0.3.42
 
 LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミングWebアプリです。
 
@@ -6,7 +6,7 @@ LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミ�
 - [別サーバーへの設置・更新手順](docs/SELF_HOSTING.md)
 - [ここまでのリリースノート](CHANGELOG.md)
 - [開発記事：LEGO Mindstorms NXT復活作戦](docs/articles/LEGO-Mindstorms-NXT-revival.md)
-- [設置用ZIP](releases/nbl-web-0.3.41.zip) / [開発用ソースZIP](releases/nbl-source-0.3.41.zip)
+- [設置用ZIP](releases/nbl-web-0.3.42.zip) / [開発用ソースZIP](releases/nbl-source-0.3.42.zip)
 
 設置用ZIPを展開し、中身をHTTPSの公開フォルダーに置くだけで運用できます。サーバー側のデータベース・APIキー・ChatGPTログインは不要です。
 

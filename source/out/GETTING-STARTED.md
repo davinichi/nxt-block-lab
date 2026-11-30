@@ -6,9 +6,9 @@
 
 1. 電池の入ったNXTと、Bluetooth対応のChromebookを用意します。
 2. NXTのBluetoothをOn、VisibilityをVisibleにします。
-3. Chromebook右下の時計からBluetoothを開き、新しいデバイスとペア設定で自分のNXTを登録します。
-4. PINを求められたら、両方で同じ番号を使います。NXTの初期設定は1234。変更してある場合はその番号です。NXT側の確認も決定します。
-5. NBLの「接続・転送」でBluetoothを選び、「接続する」から自分のNXTを選びます。「NXT 接続中」を確認します。
+3. Chromebook右下の時計からBluetoothを開き、新しいデバイスとペア設定でNXT本体のディスプレイ上部中央の名前（例：N-01）を選んで登録します。
+4. PINを求められたら、両方で同じ番号を使います。NXTの初期設定は1234。変更してある場合はその番号です。NXTに1234があらかじめ表示されていれば、入力し直さずオレンジ色のボタンを押して決定します。
+5. NBLの「接続・転送」でBluetoothを選び、赤色の「接続する」から、本体と同じ名前（例：N-01）を選びます。「NXT 接続中」を確認します。
 6. 作りかけの作品を保存し、サンプル「音だけ（最初の確認）」を選び、「転送して実行」を押します。
 7. NXTから音が鳴ったら成功。音の高さや長さを変えて再転送してみましょう。
 
@@ -22,4 +22,10 @@
 - [LEGO NXT公式ガイド](https://www.lego.com/cdn/product-assets/product.bi.core.pdf/4589647.pdf#page=43)
 - [Chrome Bluetoothシリアル対応](https://developer.chrome.com/blog/serial-over-bluetooth)
 
-更新：0.3.41 / 2026-12-01
+更新：0.3.42 / 2026-12-01
+
+## 電源の切り方
+
+転送完了後、プログラムを停止します。オレンジ色のボタンの下にある濃い灰色の戻るボタンを「Turn off?」が出るまで押し、チェックマーク（✓）を選んでオレンジ色のボタンで決定します。画面が消えれば電源オフです。確認画面で灰色の戻るボタンを押すと取り消せます。
+
+[LEGO公式ガイド](https://www.lego.com/cdn/product-assets/product.bi.core.pdf/4589647.pdf#page=21)
