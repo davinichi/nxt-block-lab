@@ -2,3 +2,5 @@
 .connect-button{background:#b52b34;color:#fff}.brick-name{text-align:center;font-weight:700;border-bottom:1px solid #667772;margin-bottom:8px}
 
 dt{font-weight:700;margin-top:18px}dd{margin:4px 0 12px;padding-left:16px;border-left:3px solid #f2cbd0}
+
+.blocks .motor-block{background:#0079c7}.example-button{min-height:48px;margin-top:18px;margin-bottom:18px}

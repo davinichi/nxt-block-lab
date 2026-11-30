@@ -22,7 +22,7 @@
 - [LEGO NXT公式ガイド](https://www.lego.com/cdn/product-assets/product.bi.core.pdf/4589647.pdf#page=43)
 - [Chrome Bluetoothシリアル対応](https://developer.chrome.com/blog/serial-over-bluetooth)
 
-更新：0.3.44 / 2026-12-01
+更新：0.3.45 / 2026-12-01
 
 ## 電源の切り方
 
@@ -48,3 +48,7 @@
 USBの実機確認は未実施です。画面は説明図です。学校管理端末の制限やWindowsのドライバーは大人・管理者に相談してください。
 
 小学6年生向けに、ペア設定、パスキー、転送、照合、USBなどの[用語の解説](https://nxt-block-lab.davinichi-9576.chatgpt.site/start-guide.html#words)も追加しています。
+
+## 接続できた後の体験
+
+[モーター・光・超音波の画面例つきガイド](https://nxt-block-lab.davinichi-9576.chatgpt.site/activity-guide.html)を追加しました。左B・右C、光3番、超音波2番で説明しています。「20cm手前で停止」のサンプルは初期設定が4番なので、ブロックを2番へ変える必要があります。小学6年生向けの用語解説と、値の確認からサンプル実行までの手順を含みます。
