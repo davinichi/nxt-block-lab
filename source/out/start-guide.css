@@ -4,3 +4,5 @@
 dt{font-weight:700;margin-top:18px}dd{margin:4px 0 12px;padding-left:16px;border-left:3px solid #f2cbd0}
 
 .blocks .motor-block{background:#0079c7}.example-button{min-height:48px;margin-top:18px;margin-bottom:18px}
+
+.guide-contents nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px}.guide-contents nav a{display:block;margin:8px 0;min-height:44px;box-sizing:border-box}.guide-contents h3{font-size:19px}
