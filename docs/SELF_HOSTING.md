@@ -1,10 +1,10 @@
 # NXT Block Lab（NBL）別サーバー運用セット
 
-2026-11-29 / アプリ 0.3.42（PIDの使い方説明・手動更新を含む）
+2026-11-29 / アプリ 0.3.43（PIDの使い方説明・手動更新を含む）
 
 ## 最短の設置手順
 
-1. `nbl-web-0.3.42.zip` を展開します。
+1. `nbl-web-0.3.43.zip` を展開します。
 2. 展開した **index.html と、同じ階層の全ファイル・vendorフォルダー** を、HTTPS対応のWebサーバーの公開フォルダーへコピーします。
 3. `https://あなたのドメイン/nbl/` のようなURLをChromeまたはEdgeの通常タブで開きます。
 4. 編集画面・日本語/英語・使い方を確認してから、NXTに接続し、音だけのサンプルで転送・照合を確認します。
@@ -39,7 +39,7 @@ USBはWebUSBを使用します。アプリの接続方法でUSBケーブルを�
 
 ## 開発用ソースからの再生成
 
-`nbl-source-0.3.42.zip` のsourceにはout、dist、tests、package.json、package-lock.json、stage.mjs、server.mjsを同梱しています。Node.js 24を使い、ZIPのsourceフォルダーで実行します。
+`nbl-source-0.3.43.zip` のsourceにはout、dist、tests、package.json、package-lock.json、stage.mjs、server.mjsを同梱しています。Node.js 24を使い、ZIPのsourceフォルダーで実行します。
 
 ```sh
 npm ci
@@ -64,8 +64,8 @@ npm start
 
 ## ファイルと権利表示
 
-- `nbl-web-0.3.42.zip`：そのまま配置する公開ファイル一式。
-- `nbl-source-0.3.42.zip`：修正・再生成用のソースとテスト。
+- `nbl-web-0.3.43.zip`：そのまま配置する公開ファイル一式。
+- `nbl-source-0.3.43.zip`：修正・再生成用のソースとテスト。
 - `SHA256SUMS.txt`：ZIPの照合用ハッシュ。
 - `MANIFEST.json`：公開ファイルごとのハッシュと元ソースのコミット。
 

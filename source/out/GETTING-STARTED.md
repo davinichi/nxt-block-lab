@@ -22,10 +22,14 @@
 - [LEGO NXT公式ガイド](https://www.lego.com/cdn/product-assets/product.bi.core.pdf/4589647.pdf#page=43)
 - [Chrome Bluetoothシリアル対応](https://developer.chrome.com/blog/serial-over-bluetooth)
 
-更新：0.3.42 / 2026-12-01
+更新：0.3.43 / 2026-12-01
 
 ## 電源の切り方
 
 転送完了後、プログラムを停止します。オレンジ色のボタンの下にある濃い灰色の戻るボタンを「Turn off?」が出るまで押し、チェックマーク（✓）を選んでオレンジ色のボタンで決定します。画面が消えれば電源オフです。確認画面で灰色の戻るボタンを押すと取り消せます。
 
 [LEGO公式ガイド](https://www.lego.com/cdn/product-assets/product.bi.core.pdf/4589647.pdf#page=21)
+
+## 2回目からは
+
+同じロボットを、ペア設定した同じChromebookで使う場合は、NXTの電源を入れ、NBLで「接続する」を押します。通常はペア設定をやり直す必要はありません。別のNXTを使う場合は、そのNXTとのペア設定を確認し、本体画面上部中央と同じ名前を選んで接続してください。
