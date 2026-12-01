@@ -66,11 +66,21 @@ export class NXTConnection{
  async renameBrick(name){
   if(!/^[A-Za-z0-9_-]{1,8}$/.test(name))throw Error('本体名は半角英数字・ハイフン・アンダースコアで1〜8文字にしてください。');
   if(await this.isProgramRunning())throw Error('本体のプログラムを停止してから名前を変更してください。');
+  let acknowledged=false;
+  try{
   const reply=await this.command(0x98,[...new TextEncoder().encode(name),...Array(16-name.length).fill(0)]);
   if(reply.length!==0)throw Error('本体名の変更応答が正しくありません。');
+  acknowledged=true;
   const actual=await this.readBrickName();
   if(actual!==name)throw Error('本体名の変更を確認できません。本体の表示を確認してください。');
   return actual;
+  }catch(cause){
+   // A Bluetooth name change can take effect even if its reply is lost.
+   // Do not retry the write or mistake an unverified outcome for a rejection.
+   if(cause instanceof NXTError&&!acknowledged)throw cause;
+   const error=new Error('本体名が変更されている可能性がありますが、読み戻して確認できませんでした。',{cause});
+   error.renameUnverified=true;error.requestedName=name;throw error;
+  }
  }
  async readFreeFlash(){const a=await this.command(0x9b);if(a.length!==30)throw Error('空き容量の応答が正しくありません。');return dword(a,26);}
  async readMonitorStorage(){const bytes=await this.readFreeFlash();return {value:`${bytes.toLocaleString('en-US')} bytes`,detail:'本体の保存用メモリー空き容量（連続空き領域とは異なります）'};}

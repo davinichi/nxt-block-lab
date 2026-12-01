@@ -9,3 +9,14 @@ for(const Transport of [NXTConnection,NXTUSBConnection]){
  test(Transport.name+' refuses running programs without stopping or renaming',async()=>{const {c,calls}=fixture({running:true});await assert.rejects(c.renameBrick('N-02'),/停止/);assert.deepEqual(calls.map(x=>x[0]),[0x11]);});
  test(Transport.name+' does not report success on mismatch, malformed response or device error',async()=>{for(const options of [{mismatch:true},{malformed:true},{error:true}]){const {c}=fixture(options);await assert.rejects(c.renameBrick('N-02'));}});
 }
+for(const Transport of [NXTConnection,NXTUSBConnection]){
+ for(const phase of ['ack','readback'])test(Transport.name+' treats lost '+phase+' as unverified without retrying rename',async()=>{
+  const c=new Transport(),calls=[];c.connected=true;
+  c.command=async(op)=>{calls.push(op);if(op===0x11)throw new NXTError(0xec);if(op===0x98&&phase==='readback')return new Uint8Array();c.connected=false;throw Error('Connection lost');};
+  await assert.rejects(c.renameBrick('N-22'),e=>e.renameUnverified===true&&e.requestedName==='N-22');
+  assert.equal(calls.filter(op=>op===0x98).length,1);assert.deepEqual(calls,phase==='ack'?[0x11,0x98]:[0x11,0x98,0x9b]);
+ });
+ test(Transport.name+' known device rejection and failed preflight are not rename uncertainty',async()=>{
+  for(const phase of ['preflight','reject']){const c=new Transport();c.command=async op=>{if(op===0x11){if(phase==='preflight')throw Error('Disconnected');throw new NXTError(0xec);}throw new NXTError(0xbd);};await assert.rejects(c.renameBrick('N-22'),e=>!e.renameUnverified);}
+ });
+}
