@@ -3,19 +3,19 @@
   "provenance": {
     "version": "0.3.49",
     "date": "2026-12-01",
-    "sites_source_commit": "8ce1f059d3829068cee002bb31a344e96be7776c",
+    "sites_source_commit": "f51e9e170c4a8dd6eac42b5efc8de530bef638b6",
     "public_url": "https://nxt-block-lab.davinichi-9576.chatgpt.site/",
     "license_revision": "1.0 (2026-11-29)"
   },
   "web_files": {
     "activity-guide.html": "341a63920fced98b123b7826dfa6a319f7d0d8baf5c9f568611b2e8b4f81560a",
     "BRAKE-STOP.md": "f950a00bc8ca74e24a74da17b545d8e9f1105a05f8f4158be031faa3e58cffa5",
-    "BRICK-NAME.md": "e0e805c2a11e59cfe2e83b230f86664e28e7b68ed5de4351539b84a49462af1b",
+    "BRICK-NAME.md": "0f5f7834457d1a24bc216a7127860d822984db3cbf1efe95ec4244b697c66bed",
     "CLASSROOM-SAMPLE.md": "b8db30d8a89fd85371a0ae36d5d795b34f0e3ad90e377529ba3e488fb4d87460",
     "GETTING-STARTED.md": "33eb42f4e965183413c06c0fc2364725323378008e4560d26213b2cdcc550342",
     "groups-guide.html": "53ab893366ae2b0f884a23436b5961c66ca03a1557628dae82e5b976503b1806",
     "guide-en.html": "0fbb01c77d18f7c42c480ac1d7124e96b03fb5dd1ef452e4fa42e505a5f978dc",
-    "guide.html": "5ea5b55607118718c73f956df18573c09d5b2abf80ef7c4c4ac3f3809e09901f",
+    "guide.html": "8431df97f632a25f96838e84bbbd9929f16353bb3d9de1a8af3960d6472f7a61",
     "index.html": "0e586eae3044b888d4a94ce0b2b6fcdb9a4e2ca3fe6fc146d53afe75e410458b",
     "license.html": "ef20c79587ab11efe6c58ad49cab5e2591923b8224a7dfe7d0932a4c2fd4f414",
     "LICENSE.txt": "b88f50c665f08199eacfe570af762760e876f47022690bc03d575c5456b35933",
