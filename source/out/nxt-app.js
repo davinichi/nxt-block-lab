@@ -38,6 +38,24 @@ function openMyBlockDialog(id=null){
  for(const m of def?.getVarModels()??[])myBlockArgumentRow(m.getName(),m.getId());
  $('myBlockSubmit').textContent=def?'変更を保存':'作る';$('myBlockDialog').showModal();$('myBlockName').focus();
 }
+let brickNameLoaded=false;
+$('renameBrick').onclick=async()=>{
+ if(busy||!connection.connected)return;
+ $('fileMenu').open=false;brickNameLoaded=false;$('currentBrickName').textContent='—';$('newBrickName').value='';$('brickNameStatus').textContent='本体名を読み取っています…';$('brickNameStatus').className='';$('brickNameDialog').showModal();
+ busy=true;update();
+ try{const name=await connection.readBrickName();$('currentBrickName').textContent=name;$('newBrickName').value=name;brickNameLoaded=true;$('brickNameStatus').textContent='本体の表示と名前が同じことを確認してください。';}
+ catch(e){$('brickNameStatus').textContent=e.message;$('brickNameStatus').className='error';}
+ finally{busy=false;update();$('saveBrickName').disabled=!brickNameLoaded||!connection.connected;if(brickNameLoaded)$('newBrickName').focus();}
+};
+$('closeBrickName').onclick=()=>$('brickNameDialog').close();
+$('brickNameDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+$('brickNameForm').onsubmit=async e=>{
+ e.preventDefault();if(busy||!connection.connected||!brickNameLoaded)return;
+ const name=$('newBrickName').value;busy=true;update();$('brickNameStatus').className='';$('brickNameStatus').textContent='本体名を変更しています…';
+ try{const actual=await connection.renameBrick(name);$('currentBrickName').textContent=actual;$('brickLabel').textContent=($('connectionType').value==='usb'?'USB':'Bluetooth')+' / '+actual+' / NXT '+connection.firmware;$('brickNameStatus').textContent='本体名を変更し、読み戻して確認しました。';feedback('本体名を変更し、読み戻して確認しました。');}
+ catch(err){$('brickNameStatus').textContent=err.message;$('brickNameStatus').className='error';}
+ finally{busy=false;update();}
+};
 $('createMyBlock').onclick=()=>openMyBlockDialog();
 workspace.registerButtonCallback('NXT_CREATE_MY_BLOCK',()=>openMyBlockDialog());
 Blockly.ContextMenuRegistry.registry.register({id:'nxtEditMyBlock',scopeType:Blockly.ContextMenuRegistry.ScopeType.BLOCK,weight:0,displayText:()=>NXTi18n.t('名前・引数を編集'),preconditionFn:({block})=>isStructureDefinition(block)&&!block.isInFlyout?'enabled':'hidden',callback:({block})=>openMyBlockDialog(block.id)});
@@ -50,7 +68,7 @@ $('myBlockForm').onsubmit=e=>{e.preventDefault();try{
  workspace.refreshToolboxSelection();check();saveLocal();dirty=true;workspace.centerOnBlock(def.id);$('myBlockDialog').close();feedback('定義の中に命令をつなぎ、マイブロックの同じ名前のブロックをスタートにつなげて使います。');
  }catch(err){$('myBlockError').textContent=err.message;}};
 function validName(){try{fileName($('programName').value);return true;}catch{return false;}}
-function update(){for(let i=0;i<4;i++)$("monitorKind"+i).disabled=busy;for(const id of ["readMonitor","autoMonitor"])$(id).disabled=busy||!connection.connected;const valid=!!build&&validName();for(const id of ['transfer','transferRun'])$(id).disabled=busy||!connection.connected||!valid;$('stopProgram').disabled=busy||!connection.connected;$('exportCsv').disabled=busy||!connection.connected;$('downloadRxe').disabled=busy||!valid;$('connect').disabled=busy||connection.connected||!globalThis.isSecureContext||!($('connectionType').value==='usb'?navigator.usb:navigator.serial);$('connectionType').disabled=busy||connection.connected;$('disconnect').disabled=busy;for(const id of ['newProject','loadProject','sampleSelect','uiLanguage'])$(id).disabled=busy&&!monitorReading;}
+function update(){for(const id of ['renameBrick','saveBrickName'])$(id).disabled=busy||!connection.connected;$('closeBrickName').disabled=busy;$('newBrickName').disabled=busy;for(let i=0;i<4;i++)$("monitorKind"+i).disabled=busy;for(const id of ["readMonitor","autoMonitor"])$(id).disabled=busy||!connection.connected;const valid=!!build&&validName();for(const id of ['transfer','transferRun'])$(id).disabled=busy||!connection.connected||!valid;$('stopProgram').disabled=busy||!connection.connected;$('exportCsv').disabled=busy||!connection.connected;$('downloadRxe').disabled=busy||!valid;$('connect').disabled=busy||connection.connected||!globalThis.isSecureContext||!($('connectionType').value==='usb'?navigator.usb:navigator.serial);$('connectionType').disabled=busy||connection.connected;$('disconnect').disabled=busy;for(const id of ['newProject','loadProject','sampleSelect','uiLanguage'])$(id).disabled=busy&&!monitorReading;}
 function project(){return {format:'nxt-block-lab',version:1,name:$('programName').value,projectName:$('projectName').value,workspace:Blockly.serialization.workspaces.save(workspace)};}
 function check(){try{fileName($('programName').value);build=compile(workspaceProgram(workspace));$('buildStatus').textContent=`✓ NXT用プログラムを生成できます。 ${build.bytes.toLocaleString()} bytes / ${MAX_PROGRAM_BYTES.toLocaleString()} bytes (64KB)`;$('buildStatus').className='';$('destination').textContent=fileName($('programName').value);}catch(e){build=null;$('buildStatus').textContent=e.message;$('buildStatus').className='error';$('destination').textContent='名前：半角英数字・「-」「_」、1〜15文字';}update();return build;}
 function saveLocal(){try{localStorage.setItem(storage,JSON.stringify(project()));$('saveState').textContent='このブラウザに自動保存済み';}catch{$('saveState').textContent='自動保存できません。「保存」で作品を残してください。';}}

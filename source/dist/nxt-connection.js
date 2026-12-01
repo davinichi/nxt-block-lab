@@ -59,6 +59,19 @@ export class NXTConnection{
   const value=(word(a,9)<<16)>>16;
   return {value:type===1&&mode===32?(value?'押されている (1)':'離れている (0)'):`${value}${mode===128?' %':''}`,detail:label+(mode===0?'・生値':mode===32?'・0/1':mode===128?'・百分率':`・モード ${mode}`)};
  }
+ async readBrickName(){
+  const a=await this.command(0x9b);if(a.length!==30)throw Error('本体名の応答が正しくありません。');
+  const bytes=a.slice(0,15),end=bytes.indexOf(0);return new TextDecoder().decode(end<0?bytes:bytes.slice(0,end));
+ }
+ async renameBrick(name){
+  if(!/^[A-Za-z0-9_-]{1,8}$/.test(name))throw Error('本体名は半角英数字・ハイフン・アンダースコアで1〜8文字にしてください。');
+  if(await this.isProgramRunning())throw Error('本体のプログラムを停止してから名前を変更してください。');
+  const reply=await this.command(0x98,[...new TextEncoder().encode(name),...Array(16-name.length).fill(0)]);
+  if(reply.length!==0)throw Error('本体名の変更応答が正しくありません。');
+  const actual=await this.readBrickName();
+  if(actual!==name)throw Error('本体名の変更を確認できません。本体の表示を確認してください。');
+  return actual;
+ }
  async readFreeFlash(){const a=await this.command(0x9b);if(a.length!==30)throw Error('空き容量の応答が正しくありません。');return dword(a,26);}
  async readMonitorStorage(){const bytes=await this.readFreeFlash();return {value:`${bytes.toLocaleString('en-US')} bytes`,detail:'本体の保存用メモリー空き容量（連続空き領域とは異なります）'};}
  async readMonitorBattery(){const a=await this.command(0x0b);if(a.length!==2)throw Error('電圧の応答が正しくありません。');return {value:`${(word(a,0)/1000).toFixed(2)} V`,detail:'NXT本体のバッテリー電圧'};}
