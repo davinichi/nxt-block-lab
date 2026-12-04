@@ -1,0 +1,1 @@
+globalThis.NXTJapaneseMessages={...Blockly.Msg};

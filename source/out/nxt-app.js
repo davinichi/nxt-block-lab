@@ -5,13 +5,14 @@ import {installStructureWorkspace,saveMyBlock,isStructureDefinition} from './nxt
 import {setupBlocks,workspaceProgram,sample} from './nxt-blocks.js';
 import {compile,MAX_PROGRAM_BYTES} from './nxt-compiler.js';
 import {NXTConnection,fileName} from './nxt-connection.js';
+if(globalThis.NBLStartup?.failed)throw Error('Startup cancelled. Reload the page.');
 const $=id=>document.getElementById(id),storage='nxt-block-lab-v1',toolbox=setupBlocks(Blockly);
 const theme=Blockly.Theme.defineTheme('nxtlab',{base:Blockly.Themes.Classic,fontStyle:{family:'"Yu Gothic UI", Meiryo, sans-serif',size:12},blockStyles:{procedure_blocks:{colourPrimary:'#d32f2f'},math_blocks:{colourPrimary:'#00b84a'},variable_blocks:{colourPrimary:'#ff8c1a'},loop_blocks:{colourPrimary:'#f5a400'},logic_blocks:{colourPrimary:'#00b84a'}},componentStyles:{workspaceBackgroundColour:'#fbfcfd',toolboxBackgroundColour:'#fbe0e2',flyoutBackgroundColour:'#eef3f5',flyoutOpacity:1,scrollbarColour:'#b9c9ce',insertionMarkerColour:'#126c67',insertionMarkerOpacity:.3}});
-const workspace=Blockly.inject('blocklyDiv',{toolbox:NXTi18n.toolbox(toolbox),theme,renderer:'zelos',media:'vendor/media/',trashcan:true,scrollbars:true,grid:{spacing:24,length:2,colour:'#e5ebee',snap:false},zoom:{controls:true,wheel:true,startScale:.85,minScale:.35,maxScale:1.5,scaleSpeed:1.1},move:{scrollbars:true,drag:true,wheel:true},sounds:false});
+const workspace=Blockly.inject('blocklyDiv',{toolbox:NXTi18n.toolbox(toolbox),theme,renderer:'zelos',media:globalThis.NBLStartup?.media??'vendor/media/',trashcan:true,scrollbars:true,grid:{spacing:24,length:2,colour:'#e5ebee',snap:false},zoom:{controls:true,wheel:true,startScale:.85,minScale:.35,maxScale:1.5,scaleSpeed:1.1},move:{scrollbars:true,drag:true,wheel:true},sounds:false});
 installStructureWorkspace(workspace,Blockly);
 installStackDuplicate(Blockly);
 installNumberInput(Blockly,message=>{$('editorHint').textContent=message;$('editorHint').className='';addLog(message);});
-let build=null,busy=false,monitorReading=false,loading=false,timer,dirty=false;
+let build=null,busy=false,monitorReading=false,loading=false,timer,dirty=false,savePending=false;
 const onConnectionState=connected=>{$('connection').textContent=connected?'NXT 接続中':'NXT 未接続';$('connection').className=connected?'online':'offline';$('connect').hidden=connected;$('disconnect').hidden=!connected;if(!connected)resetMonitor();update();};
 let connection=new NXTConnection(onConnectionState);
 const logs=[];
@@ -79,10 +80,10 @@ function validName(){try{fileName($('programName').value);return true;}catch{ret
 function update(){$('renameBrick').disabled=busy||!connection.connected;$('saveBrickName').disabled=busy||!connection.connected||!brickNameLoaded;$('closeBrickName').disabled=busy;$('newBrickName').disabled=busy;for(let i=0;i<4;i++)$("monitorKind"+i).disabled=busy;for(const id of ["readMonitor","autoMonitor"])$(id).disabled=busy||!connection.connected;const valid=!!build&&validName();for(const id of ['transfer','transferRun'])$(id).disabled=busy||!connection.connected||!valid;$('stopProgram').disabled=busy||!connection.connected;$('exportCsv').disabled=busy||!connection.connected;$('downloadRxe').disabled=busy||!valid;$('connect').disabled=busy||connection.connected||!globalThis.isSecureContext||!($('connectionType').value==='usb'?navigator.usb:navigator.serial);$('connectionType').disabled=busy||connection.connected;$('disconnect').disabled=busy;for(const id of ['newProject','loadProject','sampleSelect','uiLanguage'])$(id).disabled=busy&&!monitorReading;}
 function project(){return {format:'nxt-block-lab',version:1,name:$('programName').value,projectName:$('projectName').value,workspace:Blockly.serialization.workspaces.save(workspace)};}
 function check(){try{fileName($('programName').value);build=compile(workspaceProgram(workspace));$('buildStatus').textContent=`✓ NXT用プログラムを生成できます。 ${build.bytes.toLocaleString()} bytes / ${MAX_PROGRAM_BYTES.toLocaleString()} bytes (64KB)`;$('buildStatus').className='';$('destination').textContent=fileName($('programName').value);}catch(e){build=null;$('buildStatus').textContent=e.message;$('buildStatus').className='error';$('destination').textContent='名前：半角英数字・「-」「_」、1〜15文字';}update();return build;}
-function saveLocal(){try{localStorage.setItem(storage,JSON.stringify(project()));$('saveState').textContent='このブラウザに自動保存済み';}catch{$('saveState').textContent='自動保存できません。「保存」で作品を残してください。';}}
-function changed(){if(loading)return;dirty=true;clearTimeout(timer);timer=setTimeout(()=>{check();saveLocal();},200);}
+function saveLocal(){if(loading||(globalThis.NBLStartup&&!globalThis.NBLStartup.complete))return;try{localStorage.setItem(storage,JSON.stringify(project()));savePending=false;$('saveState').textContent='このブラウザに自動保存済み';}catch{$('saveState').textContent='自動保存できません。「保存」で作品を残してください。';}}
+function changed(){if(loading)return;dirty=true;savePending=true;$('saveState').textContent=NXTi18n.t('変更を自動保存しています…');clearTimeout(timer);timer=setTimeout(()=>{check();saveLocal();},200);}
 workspace.addChangeListener(e=>{if(!e.isUiEvent)changed();});$('programName').addEventListener('input',changed);$('projectName').addEventListener('input',changed);
-function load(data,name='MyProgram',projectName=$('projectName').value){const backup=Blockly.serialization.workspaces.save(workspace),old=$('programName').value;loading=true;Blockly.Events.disable();try{Blockly.serialization.workspaces.load(data,workspace);$('programName').value=name;$('projectName').value=projectName||'NXTLab';workspace.clearUndo();dirty=false;}catch(e){Blockly.serialization.workspaces.load(backup,workspace);$('programName').value=old;throw e;}finally{Blockly.Events.enable();loading=false;}check();saveLocal();}
+function load(data,name='MyProgram',projectName=$('projectName').value){const backup=Blockly.serialization.workspaces.save(workspace),old=$('programName').value,oldProject=$('projectName').value;loading=true;Blockly.Events.disable();try{Blockly.serialization.workspaces.load(data,workspace);$('programName').value=name;$('projectName').value=projectName||'NXTLab';workspace.clearUndo();dirty=false;}catch(e){Blockly.serialization.workspaces.load(backup,workspace);$('programName').value=old;$('projectName').value=oldProject;throw e;}finally{Blockly.Events.enable();loading=false;}check();saveLocal();}
 function download(data,name,type='application/octet-stream'){const url=URL.createObjectURL(new Blob([data],{type})),link=document.createElement('a');link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function replaceOK(){return !dirty||confirm(NXTi18n.t('編集中の作品を置き換えます。残したい場合はキャンセルし、「保存」してください。'));}
 $('newProject').onclick=()=>{if(replaceOK())load(sample('empty'));};
@@ -107,9 +108,10 @@ function connectionEnvironment(){
  if(!connection.connected)$('brickLabel').textContent=(usb?'USB':'Bluetooth')+' / NXT';update();
 }
 $('connectionType').onchange=connectionEnvironment;connectionEnvironment();
-try{const saved=JSON.parse(localStorage.getItem(storage)||'null');if(saved?.format==='nxt-block-lab'&&saved.version===1)load(saved.workspace,saved.name,saved.projectName);else load(sample('tone'),'FirstSound');}catch{load(sample('tone'),'FirstSound');}
+globalThis.NBLStartup?.phase('保存した作品の復元','Restoring the saved project');
+try{const raw=localStorage.getItem(storage);if(raw!==null){const saved=JSON.parse(raw);if(saved?.format!=='nxt-block-lab'||saved.version!==1||!saved.workspace||typeof saved.workspace!=='object')throw Error('保存形式を確認できません。');load(saved.workspace,saved.name,saved.projectName);}else load(sample('tone'),'FirstSound');}catch(error){throw Error('保存した作品を復元できませんでした。元の自動保存は変更していません。',{cause:error});}
 new ResizeObserver(()=>Blockly.svgResize(workspace)).observe($('blocklyDiv'));
-window.nxtLab={workspace,compile:()=>compile(workspaceProgram(workspace)),getProject:project,version:'0.3.29',loadSample:name=>load(sample(name),name)};
+window.nxtLab={workspace,compile:()=>compile(workspaceProgram(workspace)),getProject:project,version:'0.3.50',loadSample:name=>load(sample(name),name)};
 
 $('exportCsv').onclick=async()=>{if(busy)return;busy=true;update();try{const name=$('csvName').value+'.csv';const data=await connection.readCsv(name);download(data,name,'text/csv');feedback(name+' を本体から保存しました。');}catch(e){feedback('CSVを取得できません：'+e.message,true);}finally{busy=false;update();}};
 
@@ -149,3 +151,8 @@ NXTi18n.attach({
   check();saveLocal();renderLog();Blockly.svgResize(workspace);
  },showError:message=>feedback(message,true)
 });
+
+// Flush only confirmed edits; an operating-system power loss may skip these events.
+function flushPendingSave(){if(!savePending||loading||(globalThis.NBLStartup&&!globalThis.NBLStartup.complete))return;clearTimeout(timer);check();saveLocal();}
+window.addEventListener('pagehide',flushPendingSave);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPendingSave();});

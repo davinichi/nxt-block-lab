@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {run} from './extras-vm.mjs';
+import {run} from '../extras-vm.mjs';
 const tank=(speed,left=2,right=4)=>({type:'motorTank',leftPort:left,rightPort:right,leftSpeed:speed,rightSpeed:speed});
 const sample=(left=2,right=4)=>({type:'displayNumber',row:1,value:{op:'sub',left:{encoder:left},right:{encoder:right}}});
 const observe=(count=250,left=2,right=4,command)=>({type:'repeat',count,body:[...(command?[command]:[]),{type:'wait',seconds:.02},sample(left,right)]});

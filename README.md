@@ -1,4 +1,4 @@
-# NXT Block Lab（NBL）0.3.49
+# NXT Block Lab（NBL）0.3.50
 
 LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミングWebアプリです。
 
@@ -6,7 +6,7 @@ LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミ�
 - [別サーバーへの設置・更新手順](docs/SELF_HOSTING.md)
 - [ここまでのリリースノート](CHANGELOG.md)
 - [開発記事：LEGO Mindstorms NXT復活作戦](docs/articles/LEGO-Mindstorms-NXT-revival.md)
-- [設置用ZIP](releases/nbl-web-0.3.49.zip) / [開発用ソースZIP](releases/nbl-source-0.3.49.zip)
+- [設置用ZIP](releases/nbl-web-0.3.50.zip) / [開発用ソースZIP](releases/nbl-source-0.3.50.zip)
 
 設置用ZIPを展開し、中身をHTTPSの公開フォルダーに置くだけで運用できます。サーバー側のデータベース・APIキー・ChatGPTログインは不要です。
 
@@ -14,7 +14,7 @@ LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミ�
 | --- | --- |
 | source/dist | コンパイラー、NXT通信、ブロック定義などの編集用ソース |
 | source/out | 配信する画面・使い方・翻訳・Blocklyを含む全ファイル |
-| source/tests | 452件の自動テストと実行モデル |
+| source/tests | 512件の自動テストと実行モデル |
 | docs | 別サーバー運用・更新・移行手順 |
 | releases | 配布ZIP、ファイル一覧、SHA-256 |
 | scripts | 配布ZIPを再生成するスクリプト |
@@ -64,3 +64,12 @@ NBLの上限は64KB（64,000 bytes）です。NXTの実行用RAM・命令数・�
 [Chromebookの画面例つきガイド](https://nxt-block-lab.davinichi-9576.chatgpt.site/start-guide.html) / [手順の要約](docs/GETTING-STARTED.md)
 
 - [NXT本体名の変更（教員・指導者用）](docs/BRICK-NAME.md)
+
+
+## 2026-12-04：起動・自動保存と復元
+
+最新版の確認は起動後に行い、確認が遅い・失敗した場合も起動と編集を止めません。編集エリア上部に準備状況と失敗した段階を表示し、15秒で遅延、60秒で再読み込みを案内します。元の自動保存は上書きせず、復旧用作品ファイルを取り出せます。確定した数値・ブロックの変更は最後の変更から約200ms後に保存し、保存待ちを表示します。突然の電源断で最後の入力まで保証するものではありません。Ctrl＋Shift＋Rはキャッシュを使わず読み直す操作で、自動保存作品は削除しません。
+
+設置時は `out` 一式の `release.json` と `assets` も配信してください。[起動・復元の手引き](https://nxt-block-lab.davinichi-9576.chatgpt.site/startup-guide.html)。自動試験512件成功。学校端末・実機での再発防止効果は未確認です。
+
+GitHubに残っていた未対応の直進補正試験は `source/tests/pending` に保持しています。通常の試験とは別に `npm run test:pending` で実行でき、現状12件すべてが失敗します。今回の公開ソースには含まれない機能で、削除や合格条件の緩和は行っていません。

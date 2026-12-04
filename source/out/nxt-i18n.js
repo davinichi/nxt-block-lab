@@ -92,14 +92,19 @@ export function installI18n({Blockly,jaMessages,enMessages,catalog,document,stor
    if(element.closest('svg,.blocklyDropDownDiv,.blocklyWidgetDiv'))continue;
    let saved=attributes.get(element);if(!saved){saved=new Map();attributes.set(element,saved);}
    for(const name of ['title','placeholder','aria-label'])if(element.hasAttribute(name)){
-    if(element.id==='manualDownload'&&name==='title')continue;
+    if((element.id==='manualDownload'&&name==='title')||element.id==='uiLanguage')continue;
     const current=element.getAttribute(name),old=saved.get(name),source=old&&current===old.rendered?old.source:current,rendered=t(source);
     saved.set(name,{source,rendered});if(current!==rendered)element.setAttribute(name,rendered);
    }
   }
   document.documentElement.lang=language;
   for(const section of document.querySelectorAll('[data-language]'))section.hidden=section.dataset.language!==language;
-  const select=document.getElementById('uiLanguage');if(select)select.value=language;
+  const select=document.getElementById('uiLanguage');if(select){
+   select.value=language;
+   const label=language==='ja'?'Language':'言語',caption=document.getElementById('uiLanguageLabel');
+   if(caption&&caption.textContent!==label)caption.textContent=label;
+   if(select.getAttribute?.('aria-label')!==label)select.setAttribute?.('aria-label',label);
+  }
   const guideChapters={'usb-guide.html':'usb-guide-en.html','guide.html':'connection','motor-guide.html':'motors','groups-guide.html':'blocks'};
   for(const link of document.querySelectorAll('a[href]')){
    const source=guideLinks.get(link)??link.getAttribute('href');
