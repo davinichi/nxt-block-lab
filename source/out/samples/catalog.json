@@ -1,0 +1,144 @@
+{
+  "format": "nbl-sample-catalog",
+  "version": 1,
+  "entries": [
+    {
+      "id": "s-primarySchool2",
+      "title": "Prim_School_2（授業用）",
+      "description": "",
+      "builtin": "primarySchool2"
+    },
+    {
+      "id": "s-battery",
+      "title": "本体のバッテリー電圧",
+      "description": "",
+      "builtin": "battery"
+    },
+    {
+      "id": "s-parallelEvents",
+      "title": "メッセージで音（並行イベント）",
+      "description": "",
+      "builtin": "parallelEvents"
+    },
+    {
+      "id": "s-sync",
+      "title": "2モーター同期（B・C）",
+      "description": "",
+      "builtin": "sync"
+    },
+    {
+      "id": "s-compareStandard",
+      "title": "低速比較① 標準",
+      "description": "",
+      "builtin": "compareStandard"
+    },
+    {
+      "id": "s-comparePid",
+      "title": "低速比較② PID調整",
+      "description": "",
+      "builtin": "comparePid"
+    },
+    {
+      "id": "s-comparePower",
+      "title": "低速比較③ パワー指定",
+      "description": "",
+      "builtin": "comparePower"
+    },
+    {
+      "id": "s-myblock",
+      "title": "引数付きマイブロック",
+      "description": "",
+      "builtin": "myblock"
+    },
+    {
+      "id": "s-movementSync",
+      "title": "同期制御で直進・旋回",
+      "description": "",
+      "builtin": "movementSync"
+    },
+    {
+      "id": "s-movement",
+      "title": "共通設定で前進・旋回",
+      "description": "",
+      "builtin": "movement"
+    },
+    {
+      "id": "s-screen",
+      "title": "本体画面の表示",
+      "description": "",
+      "builtin": "screen"
+    },
+    {
+      "id": "s-data",
+      "title": "数値リスト",
+      "description": "",
+      "builtin": "data"
+    },
+    {
+      "id": "s-record",
+      "title": "タイマーをCSVに記録",
+      "description": "",
+      "builtin": "record"
+    },
+    {
+      "id": "s-event",
+      "title": "タッチで音（順次イベント）",
+      "description": "",
+      "builtin": "event"
+    },
+    {
+      "id": "s-tone",
+      "title": "音だけ（最初の確認）",
+      "description": "",
+      "builtin": "tone"
+    },
+    {
+      "id": "s-move",
+      "title": "B・Cで1秒前進",
+      "description": "",
+      "builtin": "move"
+    },
+    {
+      "id": "s-touch",
+      "title": "タッチで停止",
+      "description": "",
+      "builtin": "touch"
+    },
+    {
+      "id": "s-distance",
+      "title": "20cm手前で停止",
+      "description": "",
+      "builtin": "distance"
+    },
+    {
+      "id": "s-linePid",
+      "title": "PIDでライントレース（光・3番）",
+      "description": "",
+      "builtin": "linePid"
+    },
+    {
+      "id": "s-line",
+      "title": "光センサーでライントレース",
+      "description": "",
+      "builtin": "line"
+    },
+    {
+      "id": "s-ramp",
+      "title": "台形・S字の比較",
+      "description": "",
+      "builtin": "ramp"
+    },
+    {
+      "id": "s-movementRamp",
+      "title": "動きの加減速",
+      "description": "",
+      "builtin": "movementRamp"
+    },
+    {
+      "id": "s-largeTest",
+      "title": "大容量・実機テスト（B・C／光3／超音波2）",
+      "description": "",
+      "builtin": "largeTest"
+    }
+  ]
+}

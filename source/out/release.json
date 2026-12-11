@@ -1,7 +1,11 @@
 {
-  "release": "8916ef68b6096a83ff6c2a3a",
-  "version": "0.3.50",
+  "release": "8440451bfca1902343db7222",
+  "version": "0.4.0",
   "files": [
+    "classroom-config.js",
+    "classroom-features.css",
+    "classroom-features.js",
+    "initial-view.js",
     "nxt-app.js",
     "nxt-blocks.js",
     "nxt-compiler.js",
@@ -22,6 +26,10 @@
     "nxt-structure.js",
     "nxt-usb.js",
     "nxt.css",
+    "project-history.js",
+    "project-merge.js",
+    "project-validation.js",
+    "sample-manager.js",
     "start-guide.css",
     "vendor/LICENSE",
     "vendor/blockly_compressed.js",
@@ -43,6 +51,7 @@
     "vendor/media/quote0.png",
     "vendor/media/quote1.png",
     "vendor/media/resize-handle.svg",
-    "vendor/media/sprites.svg"
+    "vendor/media/sprites.svg",
+    "zip.js"
   ]
 }

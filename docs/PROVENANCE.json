@@ -1,14 +1,18 @@
 {
-  "version": "0.3.50",
-  "date": "2026-12-01",
-  "sites_source_commit": "f51e9e170c4a8dd6eac42b5efc8de530bef638b6",
+  "version": "0.4.0",
+  "date": "2026-12-11",
+  "sites_source_commit": "d4df3f7c9f6e48113a0714e33b6f26886617760c",
   "public_url": "https://nxt-block-lab.davinichi-9576.chatgpt.site/",
   "license_revision": "1.0 (2026-11-29)",
-  "source_commit": "19f91502bd37f48d457a259296942b7200765f91",
-  "synced_on": "2026-12-04",
+  "source_commit": "d4df3f7c9f6e48113a0714e33b6f26886617760c",
+  "synced_on": "2026-12-11",
   "tests": {
-    "passed": 512,
-    "failed": 0
+    "passed": 547,
+    "failed": 0,
+    "skipped": 0
   },
-  "startupRevision": "startup2"
+  "startupRevision": "startup2",
+  "application": "NBL",
+  "release": "8440451bfca1902343db7222",
+  "scope": "Common classroom editor features; native hardware protocols unchanged."
 }

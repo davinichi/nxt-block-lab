@@ -1,0 +1,13 @@
+{
+  "application": "NBL",
+  "version": "0.4.0",
+  "date": "2026-12-11",
+  "source_commit": "d4df3f7c9f6e48113a0714e33b6f26886617760c",
+  "release": "8440451bfca1902343db7222",
+  "tests": {
+    "passed": 547,
+    "failed": 0,
+    "skipped": 0
+  },
+  "scope": "Common classroom editor features; native hardware protocols unchanged."
+}

@@ -1,4 +1,10 @@
-# NXT Block Lab（NBL）0.3.50
+## NBL 0.4.0 共通改善（2026-12-11）
+
+作品の履歴・復元・削除、退避失敗時の保存確認、折りたたみ定義の削除防止、スタート中央表示、サンプル管理、作品集約を反映しました。既存作品を維持しています。Python見比べ・英語名編集は追加していません。
+
+[マニュアル](docs/CLASSROOM-GUIDE.md) ／ [PDF](docs/CLASSROOM-GUIDE.pdf) ／ [検証記録](docs/CLASSROOM-VERIFICATION.md)。自動試験は547件成功。学校のChromebookの再起動・実機動作は追加確認が必要です。
+
+# NXT Block Lab（NBL）0.4.0
 
 LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミングWebアプリです。
 
@@ -6,7 +12,7 @@ LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミ�
 - [別サーバーへの設置・更新手順](docs/SELF_HOSTING.md)
 - [ここまでのリリースノート](CHANGELOG.md)
 - [開発記事：LEGO Mindstorms NXT復活作戦](docs/articles/LEGO-Mindstorms-NXT-revival.md)
-- [設置用ZIP](releases/nbl-web-0.3.50.zip) / [開発用ソースZIP](releases/nbl-source-0.3.50.zip)
+- [設置用ZIP](releases/nbl-web-0.4.0.zip) / [開発用ソースZIP](releases/nbl-source-0.4.0.zip)
 
 設置用ZIPを展開し、中身をHTTPSの公開フォルダーに置くだけで運用できます。サーバー側のデータベース・APIキー・ChatGPTログインは不要です。
 
@@ -14,7 +20,7 @@ LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミ�
 | --- | --- |
 | source/dist | コンパイラー、NXT通信、ブロック定義などの編集用ソース |
 | source/out | 配信する画面・使い方・翻訳・Blocklyを含む全ファイル |
-| source/tests | 512件の自動テストと実行モデル |
+| source/tests | 547件の自動テストと実行モデル |
 | docs | 別サーバー運用・更新・移行手順 |
 | releases | 配布ZIP、ファイル一覧、SHA-256 |
 | scripts | 配布ZIPを再生成するスクリプト |
