@@ -1,3 +1,4 @@
+// @ts-check
 // NXT standard command protocol. No firmware writes. One acknowledged request at a time.
 export const u16=n=>[n&255,(n>>>8)&255];
 export const u32=n=>[...u16(n),...u16(n>>>16)];
@@ -12,24 +13,27 @@ export class FrameDecoder{
  push(chunk){this.bytes.push(...chunk);const frames=[];while(this.bytes.length>=2){const n=word(this.bytes,0);if(n<3||n>1024)throw Error('NXTの応答形式が正しくありません。接続し直してください。');if(this.bytes.length<n+2)break;frames.push(Uint8Array.from(this.bytes.splice(0,n+2).slice(2)));}return frames;}
 }
 export class NXTConnection{
+ /** @param {(connected:boolean)=>void} onState */
  constructor(onState=()=>{}){this.onState=onState;this.connected=false;this.pending=null;this.decoder=new FrameDecoder();}
  async connect(){
   if(!globalThis.isSecureContext||!navigator.serial)throw Error('Bluetooth転送には、HTTPSで開いたパソコンのChrome / EdgeとWeb Serial対応環境が必要です。');
   this.port=await navigator.serial.requestPort();
-  try{await this.port.open({baudRate:115200});this.writer=this.port.writable.getWriter();this.reader=this.port.readable.getReader();this.connected=true;this.decoder=new FrameDecoder();this.reading=this.readLoop();const v=await this.command(0x88);if(v.length!==4)throw Error('NXTを確認できません。NXTのBluetoothポートを選んでください。');this.firmware=`${v[3]}.${String(v[2]).padStart(2,'0')}`;if(v[3]<1||(v[3]===1&&v[2]<28))throw Error('この試作版は標準ファームウェア1.28以降が対象です。NXT本体のバージョンを確認してください。');this.onState(true);return this.firmware;}catch(e){await this.close();throw e;}
+  try{await this.port.open({baudRate:115200});this.writer=/** @type {WritableStream<Uint8Array>} */ (this.port.writable).getWriter();this.reader=/** @type {ReadableStream<Uint8Array>} */ (this.port.readable).getReader();this.connected=true;this.decoder=new FrameDecoder();this.reading=this.readLoop();const v=await this.command(0x88);if(v.length!==4)throw Error('NXTを確認できません。NXTのBluetoothポートを選んでください。');this.firmware=`${v[3]}.${String(v[2]).padStart(2,'0')}`;if(v[3]<1||(v[3]===1&&v[2]<28))throw Error('この試作版は標準ファームウェア1.28以降が対象です。NXT本体のバージョンを確認してください。');this.onState(true);return this.firmware;}catch(e){await this.close();throw e;}
  }
- async readLoop(){try{while(this.connected){const {value,done}=await this.reader.read();if(done)break;for(const frame of this.decoder.push(value)){const p=this.pending;if(!p)throw Error('予期しない応答を受信しました。接続し直してください。');this.pending=null;clearTimeout(p.timer);if(frame[0]!==2||frame[1]!==p.op)p.reject(Error('NXTの応答命令が一致しません。'));else if(frame[2])p.reject(new NXTError(frame[2]));else p.resolve(frame.slice(3));}}}catch(e){this.fail(e);}finally{this.connected=false;this.fail(Error('NXTとの接続が切れました。'));this.onState(false);}}
+ async readLoop(){try{while(this.connected){const {value,done}=await /** @type {ReadableStreamDefaultReader<Uint8Array>} */ (this.reader).read();if(done)break;for(const frame of this.decoder.push(value)){const p=this.pending;if(!p)throw Error('予期しない応答を受信しました。接続し直してください。');this.pending=null;clearTimeout(p.timer);if(frame[0]!==2||frame[1]!==p.op)p.reject(Error('NXTの応答命令が一致しません。'));else if(frame[2])p.reject(new NXTError(frame[2]));else p.resolve(frame.slice(3));}}}catch(e){this.fail(e);}finally{this.connected=false;this.fail(Error('NXTとの接続が切れました。'));this.onState(false);}}
  fail(error){if(this.pending){clearTimeout(this.pending.timer);this.pending.reject(error);this.pending=null;}}
+ /** @param {number} op @param {number[]} args @returns {Promise<Uint8Array<ArrayBuffer>>} */
  async command(op,args=[]){
   if(!this.connected)throw Error('先にNXTへ接続してください。');if(this.pending)throw Error('通信中です。完了を待ってください。');
   const payload=Uint8Array.from([op>=0x80?1:0,op,...args]);
   const result=new Promise((resolve,reject)=>{const timer=setTimeout(()=>{this.fail(Error('NXTから応答がありません。接続し直してください。'));void this.close();},8000);this.pending={op,resolve,reject,timer};});
   // Attach rejection handling before the write, including a device removal during write.
-  const writing=this.writer.write(Uint8Array.from([...u16(payload.length),...payload])).catch(e=>{this.fail(e);throw e;});
+  const writing=/** @type {WritableStreamDefaultWriter<Uint8Array>} */ (this.writer).write(Uint8Array.from([...u16(payload.length),...payload])).catch(e=>{this.fail(e);throw e;});
   const [reply]=await Promise.all([result,writing]);return reply;
  }
  async close(){this.connected=false;this.fail(Error('接続を閉じました。'));try{await this.reader?.cancel();await this.reading;}catch{}try{this.reader?.releaseLock();}catch{}try{this.writer?.releaseLock();}catch{}try{await this.port?.close();}catch{}this.reader=null;this.writer=null;this.port=null;this.onState(false);}
  async isProgramRunning(){try{await this.command(0x11);return true;}catch(e){if(e.status===0xec)return false;throw e;}}
+ /** @param {Array<'current'|'touch'|'light'|'ambient'|'distance'>} kinds */
  async configureMonitor(kinds){
   const modes={touch:[1,32],light:[5,128],ambient:[6,128],distance:[11,0]};
   if(kinds.length!==4||kinds.some(k=>k!=='current'&&!modes[k]))throw Error('センサー設定が正しくありません。');
@@ -38,6 +42,7 @@ export class NXTConnection{
   await new Promise(r=>setTimeout(r,300));
   for(let port=0;port<4;port++)if(kinds[port]==='distance'){await this.command(15,[port,3,0,2,65,2]);await new Promise(r=>setTimeout(r,100));}
  }
+ /** @param {number} port @param {'current'|'touch'|'light'|'ambient'|'distance'} kind @param {boolean} running */
  async readMonitorInput(port,kind,running){
   const a=await this.command(7,[port]);if(a.length!==13||a[0]!==port)throw Error('センサー応答が正しくありません。');
   const type=a[3],mode=a[4]&224,names={0:'未設定',1:'タッチ',5:'光（反射）',6:'光（周囲）',7:'音（dB）',8:'音（dBA）',10:'I2C',11:'I2C（9V）',13:'カラー'};
@@ -63,6 +68,7 @@ export class NXTConnection{
   const a=await this.command(0x9b);if(a.length!==30)throw Error('本体名の応答が正しくありません。');
   const bytes=a.slice(0,15),end=bytes.indexOf(0);return new TextDecoder().decode(end<0?bytes:bytes.slice(0,end));
  }
+ /** @param {string} name */
  async renameBrick(name){
   if(!/^[A-Za-z0-9_-]{1,8}$/.test(name))throw Error('本体名は半角英数字・ハイフン・アンダースコアで1〜8文字にしてください。');
   if(await this.isProgramRunning())throw Error('本体のプログラムを停止してから名前を変更してください。');
@@ -78,16 +84,19 @@ export class NXTConnection{
    // A Bluetooth name change can take effect even if its reply is lost.
    // Do not retry the write or mistake an unverified outcome for a rejection.
    if(cause instanceof NXTError&&!acknowledged)throw cause;
-   const error=new Error('本体名が変更されている可能性がありますが、読み戻して確認できませんでした。',{cause});
+   const error=/** @type {Error & {renameUnverified?:boolean,requestedName?:string}} */ (new Error('本体名が変更されている可能性がありますが、読み戻して確認できませんでした。',{cause}));
    error.renameUnverified=true;error.requestedName=name;throw error;
   }
  }
  async readFreeFlash(){const a=await this.command(0x9b);if(a.length!==30)throw Error('空き容量の応答が正しくありません。');return dword(a,26);}
  async readMonitorStorage(){const bytes=await this.readFreeFlash();return {value:`${bytes.toLocaleString('en-US')} bytes`,detail:'本体の保存用メモリー空き容量（連続空き領域とは異なります）'};}
  async readMonitorBattery(){const a=await this.command(0x0b);if(a.length!==2)throw Error('電圧の応答が正しくありません。');return {value:`${(word(a,0)/1000).toFixed(2)} V`,detail:'NXT本体のバッテリー電圧'};}
+ /** @param {number} port */
  async readMonitorMotor(port){const a=await this.command(6,[port]);if(a.length!==22||a[0]!==port)throw Error('モーター応答が正しくありません。');return {value:`${dword(a,18)|0} °`,detail:`エンコーダー・出力設定 ${(a[1]<<24)>>24} %`};}
  async stop(){try{await this.command(1);}catch(e){if(e.status!==0xec)throw e;}for(let p=0;p<3;p++)await this.command(4,[p,0,3,0,0,32,...u32(0)]);}
+ /** @param {string} name */
  async start(name){await this.command(0,filenameBytes(name));}
+ /** @param {string} name */
  async readCsv(name){
   if(!/^[A-Za-z0-9_-]{1,15}\.csv$/.test(name))throw Error('ログ名は半角英数字・ハイフン・アンダースコアで1〜15文字にしてください。');
   try{const active=await this.command(0x11);if(active)throw Error('NXTでプログラムが実行中です。本体で停止してから取得してください。');}catch(e){if(e.status!==0xec)throw e;}
@@ -96,6 +105,7 @@ export class NXTConnection{
    for(let pos=0;pos<length;){const n=Math.min(58,length-pos),r=await this.command(0x82,[h,...u16(n)]);if(r.length!==n+3||r[0]!==h||word(r,1)!==n)throw Error('CSVの読取量が一致しません。');data.set(r.slice(3),pos);pos+=n;}const end=data.findIndex(x=>x===0||x===255);return end<0?data:data.slice(0,end);
   }finally{if(h!==null&&this.connected)try{await this.command(0x84,[h]);}catch{}}
  }
+ /** @param {Uint8Array<ArrayBuffer>} data @param {string} name @param {(percent:number)=>void} progress */
  async transfer(data,name,progress=()=>{}){
   filenameBytes(name);if(!(data instanceof Uint8Array)||data.length<38||new TextDecoder().decode(data.slice(0,14))!=='MindstormsNXT\0')throw Error('NXT実行ファイルが正しくありません。');
   // Never interrupt a running robot or delete a program that might still be executing.

@@ -1,3 +1,5 @@
+// Type checking is a development check; no JavaScript is emitted.
+await import('./typecheck.mjs');
 import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';import {createHash} from 'node:crypto';import path from 'node:path';import {fileURLToPath} from 'node:url';
 const root=path.resolve(fileURLToPath(new URL('..',import.meta.url))),out=path.join(root,'out');
 const htmlSource=await readFile(path.join(root,'tools/index.template.html'),'utf8'),template=await readFile(path.join(root,'tools/startup-template.js'),'utf8');

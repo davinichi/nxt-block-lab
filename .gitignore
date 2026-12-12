@@ -1,3 +1,6 @@
 source/node_modules/
 __pycache__/
 *.log
+
+.typecheck/
+source/.typecheck/

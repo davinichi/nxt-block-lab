@@ -1,8 +1,10 @@
+// @ts-check
 import {NXTConnection,NXTError} from './nxt-connection.js';
 // Stock NXT USB: vendor 0694/product 0002, raw command/reply packets (max 64 bytes).
 // Unlike Bluetooth, USB packets do not include a two-byte length prefix.
 export const NXT_USB_FILTER={vendorId:0x0694,productId:0x0002};
 export class NXTUSBConnection extends NXTConnection{
+ /** @param {(connected:boolean)=>void} onState @param {{usb?:USB,timeout?:number}} options */
  constructor(onState=()=>{},options={}){super(onState);this.usb=options.usb??globalThis.navigator?.usb;this.timeout=options.timeout??8000;this.device=null;this.connecting=false;this.closing=null;this.usbPending=null;this.onDisconnect=e=>{if(e.device===this.device)void this.close(Error('USBケーブルが抜かれたか、NXTの電源が切れました。'));};}
  async connect(){
   if(this.connected||this.connecting||this.closing)throw Error('接続中です。切断してから接続してください。');
@@ -14,7 +16,7 @@ export class NXTUSBConnection extends NXTConnection{
    this.usb.addEventListener('disconnect',this.onDisconnect);
    await device.open();if(!device.configuration)await device.selectConfiguration(1);
    let selected;
-   for(const intf of device.configuration.interfaces)for(const alt of intf.alternates){
+   for(const intf of /** @type {USBConfiguration} */ (device.configuration).interfaces)for(const alt of intf.alternates){
     const input=alt.endpoints.find(e=>e.type==='bulk'&&e.direction==='in'&&e.packetSize>=64),output=alt.endpoints.find(e=>e.type==='bulk'&&e.direction==='out'&&e.packetSize>=64);
     if(input&&output&&alt.interfaceClass===255)selected={intf:intf.interfaceNumber,alt:alt.alternateSetting,input:input.endpointNumber,output:output.endpointNumber};
    }
@@ -29,16 +31,17 @@ export class NXTUSBConnection extends NXTConnection{
   }catch(error){await this.close();if(error.name==='NotFoundError')throw error;if(error.name==='SecurityError'||error.name==='NotAllowedError')throw Error('USBの利用が許可されていません。サイトの権限や学校の管理設定を確認してください。');if(error.name==='NetworkError')throw Error('USB接続を開けません。他のNXT用ソフトを閉じてください。WindowsではWinUSBドライバーが必要な場合があります。接続ガイドを確認してください。');throw error;}
   finally{this.connecting=false;}
  }
+ /** @param {number} op @param {number[]} args @returns {Promise<Uint8Array<ArrayBuffer>>} */
  async command(op,args=[]){
   if(!this.connected)throw Error('先にNXTへ接続してください。');if(this.usbPending)throw Error('通信中です。完了を待ってください。');
   const payload=Uint8Array.from([op>=0x80?1:0,op,...args]);if(payload.length>64)throw Error('USBの命令サイズが上限を超えています。');
   const device=this.device,token={};this.usbPending=token;let timer;
   const cancelled=new Promise((_,reject)=>{token.reject=reject;timer=setTimeout(()=>reject(Error('USBでNXTから応答がありません。ケーブルと電源を確認して接続し直してください。')),this.timeout);});
   const exchange=(async()=>{
-   const sent=await device.transferOut(this.outputEndpoint,payload);
+   const sent=await /** @type {USBDevice} */ (device).transferOut(/** @type {number} */ (this.outputEndpoint),payload);
    if(sent.status!=='ok'||sent.bytesWritten!==payload.length)throw Error('USBへの書き込みに失敗しました。接続し直してください。');
    if(!this.connected||this.device!==device)throw Error('NXTとの接続が切れました。');
-   const reply=await device.transferIn(this.inputEndpoint,64);
+   const reply=await /** @type {USBDevice} */ (device).transferIn(/** @type {number} */ (this.inputEndpoint),64);
    if(reply.status!=='ok'||!reply.data||reply.data.byteLength<3||reply.data.byteLength>64)throw Error('NXTのUSB応答が正しくありません。');
    const frame=new Uint8Array(reply.data.buffer,reply.data.byteOffset,reply.data.byteLength);
    if(frame[0]!==2||frame[1]!==op)throw Error('NXTの応答命令が一致しません。');if(frame[2])throw new NXTError(frame[2]);return frame.slice(3);
