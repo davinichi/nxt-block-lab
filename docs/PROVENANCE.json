@@ -1,18 +1,20 @@
 {
-  "version": "0.4.0",
-  "date": "2026-12-11",
-  "sites_source_commit": "d4df3f7c9f6e48113a0714e33b6f26886617760c",
+  "version": "0.4.1",
+  "date": "2026-12-28",
+  "sites_source_commit": "4f7e387da41dd1b326cfce7b1683a5967126960b",
   "public_url": "https://nxt-block-lab.davinichi-9576.chatgpt.site/",
   "license_revision": "1.0 (2026-11-29)",
-  "source_commit": "d4df3f7c9f6e48113a0714e33b6f26886617760c",
-  "synced_on": "2026-12-11",
+  "source_commit": "4f7e387da41dd1b326cfce7b1683a5967126960b",
+  "synced_on": "2026-12-28",
   "tests": {
-    "passed": 547,
+    "passed": 37,
     "failed": 0,
-    "skipped": 0
+    "skipped": 0,
+    "scope": "startup and i18n"
   },
   "startupRevision": "startup2",
   "application": "NBL",
-  "release": "8440451bfca1902343db7222",
-  "scope": "Common classroom editor features; native hardware protocols unchanged."
+  "release": "34c6f93f19a94e668ef51895",
+  "scope": "Transfer and run button color and guide examples",
+  "sites_release": "5e2e523cb0d722cd75d6e348"
 }

@@ -10,9 +10,9 @@ RELEASES = ROOT / 'releases'
 RELEASES.mkdir(exist_ok=True)
 
 def entries():
-    for folder in ('dist', 'out', 'tests', 'tools'):
+    for folder in ('dist', 'out', 'tests', 'tools', 'types', 'typecheck'):
         yield from (p for p in sorted((SOURCE / folder).rglob('*')) if p.is_file())
-    for name in ('package.json', 'package-lock.json', 'stage.mjs', 'server.mjs', '.gitattributes', '.gitignore'):
+    for name in ('package.json', 'package-lock.json', 'typecheck.config.json', 'stage.mjs', 'server.mjs', '.gitattributes', '.gitignore'):
         yield SOURCE / name
 
 def write_zip(path, files):
