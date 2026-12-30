@@ -1,20 +1,20 @@
 {
-  "version": "0.4.1",
-  "date": "2026-12-28",
-  "sites_source_commit": "4f7e387da41dd1b326cfce7b1683a5967126960b",
+  "version": "0.4.2",
+  "date": "2026-12-30",
+  "sites_source_commit": "276a2326c8cfe462925ef0b12ac6c971b247ad0b",
   "public_url": "https://nxt-block-lab.davinichi-9576.chatgpt.site/",
   "license_revision": "1.0 (2026-11-29)",
-  "source_commit": "4f7e387da41dd1b326cfce7b1683a5967126960b",
-  "synced_on": "2026-12-28",
+  "source_commit": "276a2326c8cfe462925ef0b12ac6c971b247ad0b",
+  "synced_on": "2026-12-30",
   "tests": {
-    "passed": 37,
+    "passed": 550,
     "failed": 0,
     "skipped": 0,
-    "scope": "startup and i18n"
+    "scope": "Node suite, simulated USB only"
   },
   "startupRevision": "startup2",
   "application": "NBL",
-  "release": "34c6f93f19a94e668ef51895",
-  "scope": "Transfer and run button color and guide examples",
-  "sites_release": "5e2e523cb0d722cd75d6e348"
+  "release": "a5392cc69f49e4075d33cc26",
+  "scope": "USB update mode identification only",
+  "sites_release": "15861145eda6583518e140ac"
 }

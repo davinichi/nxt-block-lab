@@ -1,6 +1,6 @@
 {
-  "release": "34c6f93f19a94e668ef51895",
-  "version": "0.4.1",
+  "release": "a5392cc69f49e4075d33cc26",
+  "version": "0.4.2",
   "files": [
     "classroom-config.js",
     "classroom-features.css",
@@ -31,6 +31,7 @@
     "project-validation.js",
     "sample-manager.js",
     "start-guide.css",
+    "usb-check.js",
     "vendor/LICENSE",
     "vendor/blockly_compressed.js",
     "vendor/blocks_compressed.js",

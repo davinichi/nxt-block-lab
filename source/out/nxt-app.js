@@ -1,3 +1,4 @@
+import {setupUsbCheck} from './usb-check.js';
 import {installClassroomFeatures} from './classroom-features.js';
 import {NXTUSBConnection} from './nxt-usb.js';
 import {installStackDuplicate} from './nxt-editor.js';
@@ -41,6 +42,7 @@ function openMyBlockDialog(id=null){
  for(const m of def?.getVarModels()??[])myBlockArgumentRow(m.getName(),m.getId());
  $('myBlockSubmit').textContent=def?'変更を保存':'作る';$('myBlockDialog').showModal();$('myBlockName').focus();
 }
+setupUsbCheck($,navigator);
 let brickNameLoaded=false,pendingBrickName=null;
 $('renameBrick').onclick=async()=>{
  if(busy||!connection.connected)return;
@@ -114,7 +116,7 @@ $('connectionType').onchange=connectionEnvironment;connectionEnvironment();
 globalThis.NBLStartup?.phase('保存した作品の復元','Restoring the saved project');
 try{const raw=localStorage.getItem(storage);if(raw!==null){const saved=JSON.parse(raw);if(saved?.format!=='nxt-block-lab'||saved.version!==1||!saved.workspace||typeof saved.workspace!=='object')throw Error('保存形式を確認できません。');load(saved.workspace,saved.name,saved.projectName,{mergedFrom:saved.mergedFrom});}else load(sample('tone'),'FirstSound');}catch(error){throw Error('保存した作品を復元できませんでした。元の自動保存は変更していません。',{cause:error});}
 new ResizeObserver(()=>Blockly.svgResize(workspace)).observe($('blocklyDiv'));
-window.nxtLab={workspace,compile:()=>compile(workspaceProgram(workspace)),getProject:project,version:'0.4.1',loadSample:name=>load(sample(name),name)};
+window.nxtLab={workspace,compile:()=>compile(workspaceProgram(workspace)),getProject:project,version:'0.4.2',loadSample:name=>load(sample(name),name)};
 
 $('exportCsv').onclick=async()=>{if(busy)return;busy=true;update();try{const name=$('csvName').value+'.csv';const data=await connection.readCsv(name);download(data,name,'text/csv');feedback(name+' を本体から保存しました。');}catch(e){feedback('CSVを取得できません：'+e.message,true);}finally{busy=false;update();}};
 
