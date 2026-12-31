@@ -1,10 +1,11 @@
 {
-  "release": "a5392cc69f49e4075d33cc26",
-  "version": "0.4.2",
+  "release": "38127562458b7d0ab18848a7",
+  "version": "0.4.3",
   "files": [
     "classroom-config.js",
     "classroom-features.css",
     "classroom-features.js",
+    "firmware-ui.js",
     "initial-view.js",
     "nxt-app.js",
     "nxt-blocks.js",
@@ -12,6 +13,7 @@
     "nxt-connection.js",
     "nxt-editor.js",
     "nxt-extras.js",
+    "nxt-firmware.js",
     "nxt-i18n-bootstrap.js",
     "nxt-i18n.js",
     "nxt-ja-messages.js",

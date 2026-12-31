@@ -1,20 +1,20 @@
 {
-  "version": "0.4.2",
-  "date": "2026-12-30",
-  "sites_source_commit": "276a2326c8cfe462925ef0b12ac6c971b247ad0b",
+  "version": "0.4.3",
+  "date": "2026-12-31",
+  "sites_source_commit": "e0da9647432a939e2875cdb583c2e2fbb39c0971",
   "public_url": "https://nxt-block-lab.davinichi-9576.chatgpt.site/",
   "license_revision": "1.0 (2026-11-29)",
-  "source_commit": "276a2326c8cfe462925ef0b12ac6c971b247ad0b",
-  "synced_on": "2026-12-30",
+  "source_commit": "e0da9647432a939e2875cdb583c2e2fbb39c0971",
+  "synced_on": "2026-12-31",
   "tests": {
-    "passed": 550,
+    "passed": 552,
     "failed": 0,
     "skipped": 0,
-    "scope": "Node suite, simulated USB only"
+    "scope": "Both Node suites. NBL writes simulated only. NXT-G recovery reported by user."
   },
   "startupRevision": "startup2",
   "application": "NBL",
-  "release": "a5392cc69f49e4075d33cc26",
-  "scope": "USB update mode identification only",
-  "sites_release": "15861145eda6583518e140ac"
+  "release": "38127562458b7d0ab18848a7",
+  "scope": "Experimental local V1.31 restore and Windows Bossa recovery guide",
+  "sites_release": "43dd4c87cb8807e54f47df00"
 }

@@ -13,7 +13,9 @@ SBL 1.6.4／EBL 0.27.0／NBL 0.4.0。共通改善、機種固有の違い、ア�
 
 [マニュアル](docs/CLASSROOM-GUIDE.md) ／ [PDF](docs/CLASSROOM-GUIDE.pdf) ／ [検証記録](docs/CLASSROOM-VERIFICATION.md)。自動試験は547件成功。学校のChromebookの再起動・実機動作は追加確認が必要です。
 
-# NXT Block Lab（NBL）0.4.2
+# NXT Block Lab（NBL）0.4.3
+
+[クリック音が続くときの復旧方法とNBLの書き込み試験版](docs/BOSSA.md)
 
 [教員・指導者用の更新モードUSB確認手順](docs/USB-CHECK.md)
 
@@ -23,7 +25,7 @@ LEGO Mindstorms NXT向けの日本語・英語対応ブロックプログラミ�
 - [別サーバーへの設置・更新手順](docs/SELF_HOSTING.md)
 - [ここまでのリリースノート](CHANGELOG.md)
 - [開発記事：LEGO Mindstorms NXT復活作戦](docs/articles/LEGO-Mindstorms-NXT-revival.md)
-- [設置用ZIP](releases/nbl-web-0.4.2.zip) / [開発用ソースZIP](releases/nbl-source-0.4.2.zip)
+- [設置用ZIP](releases/nbl-web-0.4.3.zip) / [開発用ソースZIP](releases/nbl-source-0.4.3.zip)
 
 設置用ZIPを展開し、中身をHTTPSの公開フォルダーに置くだけで運用できます。サーバー側のデータベース・APIキー・ChatGPTログインは不要です。
 

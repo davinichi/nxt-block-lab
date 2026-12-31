@@ -1,0 +1,23 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>NBL | NXT Firmware 1.31</title>
+<style>
+*{box-sizing:border-box}body{background:#fff3f3;color:#183649;font:16px/1.65 system-ui,sans-serif;margin:0}main{max-width:750px;margin:auto;padding:22px 16px}h1{font-size:1.55rem;margin:4px 0}h2{font-size:1.08rem;margin:0 0 10px}section{background:white;border:1px solid #ecdada;border-radius:12px;padding:18px;margin:14px 0}
+button,input{font:inherit;max-width:100%;margin:6px 0;padding:8px}button{background:#116e69;color:white;border:0;border-radius:6px;padding:10px 16px;cursor:pointer}button:disabled{opacity:.45;cursor:default}
+#start{background:#ac2935}#notice{color:#922333;font-weight:bold}progress{width:100%;accent-color:#116e69}a{color:#075f68}footer{position:sticky;bottom:0;background:#fff3f3;padding:8px 0;overflow-wrap:anywhere}label{display:block}#confirmed{width:20px;height:20px;vertical-align:middle}
+</style><main>
+<b>NXT Block Lab　/　<span data-en="Teachers · Experimental">教員・指導者用　試験版</span></b>
+<h1 data-en="Restore NXT firmware 1.31">NXTファームウェア 1.31 の復旧</h1>
+<p id="notice" data-en="Untested on hardware. Only for a brick already clicking in update mode. All files may be lost. Do not reset a working brick.">実機未検証です。すでに更新モードでクリック音がするNXT専用です。本体のデータは消える可能性があります。正常な本体をリセットしないでください。</p>
+<a id="guide" href="usb-guide.html#bossa" target="_blank" rel="noopener" data-en="Read the NXT-G recovery steps before proceeding">先にNXT-Gでの復旧方法とドライバーの注意点を読む</a>
+<section><h2 data-en="1. Select your original LEGO V1.31 .rfw file">1．純正V1.31のファイルを選ぶ</h2>
+<div data-en="Choose the .rfw from the NXT-G engine / Firmware folder. It stays on this computer.">NXT-Gの「engine」→「Firmware」にある .rfw を選びます。ファイルは外部に送信しません。</div>
+<input id="file" type="file" accept=".rfw" aria-label="Firmware .rfw"><div id="valid"></div></section>
+<section><h2 data-en="2. Check the USB device and chip">2．USB機器とチップを確認する</h2>
+<p data-en="Disconnect other boards and close NXT-G and other USB apps. Use USB serial for Bossa Program Port. The LEGO driver may require NXT-G instead.">ほかの基板を外し、NXT-GやUSBを使うアプリを閉じます。Bossa Program Portなら「USBシリアル」を試してください。LEGOドライバーで開けない場合はNXT-Gをお使いください。</p>
+<button id="serial" disabled data-en="Check USB serial">USBシリアルで確認</button> <button id="usb" disabled data-en="Check WebUSB">WebUSBで確認</button> <button id="disconnect" disabled data-en="Disconnect">切断</button><div id="chip"></div></section>
+<section><h2 data-en="3. Confirm the brick and restore">3．本体を確認して書き込む</h2>
+<p data-en="Other boards may share the same chip. Use fresh batteries. Keep this tab open, the computer awake and USB attached until completion. Allow several minutes.">同じチップを使う機器があります。十分な残量の電池を使い、完了までUSBを抜かず、この画面を開いたままにしてください。パソコンをスリープさせないでください。数分以上かかる場合があります。</p>
+<label><input id="confirmed" type="checkbox" disabled> <span data-en="I checked the physical NXT, accept data loss and have NXT-G available for recovery.">接続した実物がNXTであることを確認し、データ消失を了承しました。復旧用のNXT-Gも用意しました。</span></label>
+<label><span data-en="Type NXT to enable writing">確認のため半角で NXT と入力</span> <input id="word" disabled autocomplete="off" size="5"></label>
+<button id="start" disabled data-en="Write and verify V1.31">V1.31を書き込んで照合する</button></section>
+<footer><progress id="bar" value="0" max="1024" aria-label="Progress"></progress><div role="status" id="msg"></div></footer>
+</main><script type="module" src="firmware-ui.js"></script></html>
