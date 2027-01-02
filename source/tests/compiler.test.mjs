@@ -49,7 +49,7 @@ function run(program,options={}){
  case 0x35:integer(d);set(d,tick);break;
  case 0x17:set(d,get(x).length);break;
  case 0x15:set(d,get(x)[get(y)]);break;
- case 0x28:{const ids=children.get(x);assert.ok(ids);const types=ids.map(id=>records[id].type);if(d===10){assert.deepEqual(types,[2,3,3,1,1]);tones.push({tick,hz:get(ids[1]),ms:get(ids[2]),volume:get(ids[4])});set(ids[0],0);}else if(d===21){assert.deepEqual(types,[2,1,7,1]);assert.deepEqual(get(ids[2]),[2,66]);assert.equal(get(ids[3]),1);set(ids[0],0);}else if(d===23){assert.deepEqual(types,[2,1,1]);set(ids[0],options.i2cFailure?-35:0);set(ids[2],1);}else if(d===22){assert.deepEqual(types,[2,1,7,1]);values.set(ids[2],[options.distance??42]);set(ids[0],0);}else throw Error(`unsupported syscall ${d}`);break;}
+ case 0x28:{const ids=children.get(x);assert.ok(ids);const types=ids.map(id=>records[id].type);if(d===13){assert.deepEqual(types,[2,8,7,5]);set(ids[0],0);}else if(d===10){assert.deepEqual(types,[2,3,3,1,1]);tones.push({tick,hz:get(ids[1]),ms:get(ids[2]),volume:get(ids[4])});set(ids[0],0);}else if(d===21){assert.deepEqual(types,[2,1,7,1]);assert.deepEqual(get(ids[2]),[2,66]);assert.equal(get(ids[3]),1);set(ids[0],0);}else if(d===23){assert.deepEqual(types,[2,1,1]);set(ids[0],options.i2cFailure?-35:0);set(ids[2],1);}else if(d===22){assert.deepEqual(types,[2,1,7,1]);values.set(ids[2],[options.distance??42]);set(ids[0],0);}else throw Error(`unsupported syscall ${d}`);break;}
  default:throw Error(`unsupported opcode ${op}`);
  }
  assert.ok(next>=0&&next<=words.length);pc=next;

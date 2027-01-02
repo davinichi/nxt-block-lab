@@ -19,7 +19,7 @@ test('explicit end stops all starts, including an endless branch',()=>{
  const r=run({main:[wait(.2),{type:'end'}],parallel:[[{type:'forever',body:[motor(2),wait(.01)]}]]});assert.equal(r.halted,'STOP');assert(r.tick<250);assert(r.motors.every(m=>!m.run));
 });
 test('fault in one start stops every motor',()=>{
- const r=run({main:[wait(.2),{type:'set',name:'bad',value:{op:'div',left:1,right:0}}],parallel:[[motor(2),wait(1)]]});assert.equal(r.halted,'STOP');assert(r.tick<250);assert(r.motors.every(m=>!m.run));
+ const r=run({main:[wait(.2),{type:'set',name:'bad',value:{op:'div',left:1,right:0}}],parallel:[[motor(2),wait(1)]]});assert.equal(r.halted,'STOP');assert(r.screens[0].tick<250);assert.equal(r.screens[0].text,'ERR DIV ZERO');assert(r.events.at(-1).tick<250);assert(r.motors.every(m=>!m.run));
 });
 test('events remain active after all starts finish',()=>{
  const r=run({main:[],parallel:[[]],events:[{kind:'condition',condition:{op:'gt',left:{timer:true},right:.1},body:[{type:'tone',frequency:660,ms:10},{type:'end'}]}]});assert.equal(r.tones.length,1);assert(r.tones[0].tick>100);assert.equal(r.halted,'STOP');

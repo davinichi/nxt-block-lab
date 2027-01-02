@@ -1,20 +1,20 @@
 {
-  "version": "0.4.4",
+  "version": "0.4.5",
   "date": "2027-01-02",
-  "sites_source_commit": "9da1a1c01ef21432ff6355a2b9b1c45e50cdcf19",
+  "sites_source_commit": "b12947e7d8c94631d3826b12137fe1d0550b8165",
   "public_url": "https://nxt-block-lab.davinichi-9576.chatgpt.site/",
   "license_revision": "1.0 (2026-11-29)",
-  "source_commit": "9da1a1c01ef21432ff6355a2b9b1c45e50cdcf19",
+  "source_commit": "b12947e7d8c94631d3826b12137fe1d0550b8165",
   "synced_on": "2027-01-02",
   "tests": {
-    "passed": 553,
+    "passed": 566,
     "failed": 0,
     "skipped": 0,
-    "scope": "Both Node suites. Local Chrome: repeated drag, switch category and close on background click."
+    "scope": "Both Node suites including RXE simulation. No hardware test."
   },
   "startupRevision": "startup2",
   "application": "NBL",
-  "release": "043147ac26949a51ddf42475",
-  "scope": "Persistent block flyout",
-  "sites_release": "f4236b13ddc6a641186117e4"
+  "release": "11261fed906ee7286385c97a",
+  "scope": "Per-port ultrasonic caching and retries, runtime diagnostics",
+  "sites_release": "482f231e0463674077ac38ba"
 }

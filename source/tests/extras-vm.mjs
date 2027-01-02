@@ -51,7 +51,7 @@ export function run(program,options={}){
  case 0x2c:{assert.equal(records[d].type,9);let m=mutexes.get(d);if(!m){assert.equal(get(d),0xffffffff);m={owner:null,queue:[]};mutexes.set(d,m);}assert.notEqual(m.owner,taskIndex,'no recursive mutex acquisition');if(m.owner===null)m.owner=taskIndex;else{m.queue.push(taskIndex);tasks[taskIndex].blocked=true;}break;}
  case 0x2d:{const m=mutexes.get(d);assert.equal(m?.owner,taskIndex);m.owner=m.queue.shift()??null;if(m.owner!==null)tasks[m.owner].blocked=false;break;}
  case 0x30:{const p=get(x);integer(d);integer(x);input[p][y]=get(d);break;}
- case 0x32:{integer(d);integer(x);const p=get(x),sensor=input[p];set(d,y===5?0:y===4?(options.sensor?.({port:p+1,type:sensor[0],tick})??(sensor[0]===1?0:50)):sensor[y]??0);break;}
+ case 0x32:{integer(d);integer(x);const p=get(x),sensor=input[p];set(d,y===5?(options.sensorNotReady?1:0):y===4?(options.sensor?.({port:p+1,type:sensor[0],tick})??(sensor[0]===1?0:50)):sensor[y]??0);break;}
  case 0x31:{const p=get(x),m=motors[p];assert.ok(m);m.run=m.runState??m.run;for(let i=2;i<args.length;i+=2)m.props[args[i]]=get(args[i+1]);const flags=m.props[0];if(flags&64)m.rotation=0;if(flags&8){m.position=0;m.target=0;m.forever=false;}if(flags&2){m.speed=m.props[2];m.run=m.props[6];}if(flags&1){if(!(m.props[1]&1)){m.speed=0;m.run=0;m.runState=0;}}if(flags&4){if(m.props[5]===0)m.forever=true;else{m.forever=false;m.target+=Math.sign(m.speed||1)*m.props[5];}}m.runState=m.run;if(m.speed===0)m.run=0;/* run denotes motion; runState retains firmware state. IDLE overrides BRAKE to coast. */m.braked=!!(m.props[1]&2)&&!!(m.props[1]&1)&&m.runState!==0;events.push({tick,port:p,speed:m.speed,run:m.run,runState:m.runState,braked:m.braked,flags,limit:m.props[5],target:m.target,position:m.position,mode:m.props[1],reg:m.props[8],turn:m.props[7],pid:[m.props[10],m.props[11],m.props[12]]});break;}
  case 0x33:{integer(d);integer(x);const m=motors[get(x)];set(d,y===6?(m.runState??m.run):y===2?m.speed:y===14?m.rotation:y===4?m.position:0);break;}
  case 0x34:assert.equal(d,65535);if(parallel)tasks[taskIndex].wake=tick+get(x);else advance(get(x));break;
@@ -67,7 +67,12 @@ export function run(program,options={}){
  else if(d===4){assert.deepEqual(types,[3,1,7,5]);const file=files.get(handles.get(get(ids[1])));assert(file&&!file.closed);const count=get(ids[3]),actual=options.shortWrite?Math.max(0,count-1):count;file.data.push(...get(ids[2]).slice(0,actual));assert(file.data.length<=file.capacity);set(ids[3],actual);set(ids[0],0);}
  else if(d===8){assert.deepEqual(types,[3,7]);const name=new TextDecoder().decode(Uint8Array.from(get(ids[1]).slice(0,-1)));const file=files.get(name);if(options.deleteError)set(ids[0],options.deleteError);else if(!file)set(ids[0],0x8700);else if(!file.closed)set(ids[0],0x8b00);else{files.delete(name);deletedFiles.push(name);set(ids[0],0);} }
  else if(d===5){assert.deepEqual(types,[3,1]);const file=files.get(handles.get(get(ids[1])));assert(file);file.closed=true;set(ids[0],0);}
- else if(d===10){assert.deepEqual(types,[2,3,3,1,1]);tones.push({tick,hz:get(ids[1]),ms:get(ids[2]),volume:get(ids[4])});set(ids[0],0);}else if(d===21){assert.deepEqual(types,[2,1,7,1]);assert.deepEqual(get(ids[2]),[2,66]);assert.equal(get(ids[3]),1);set(ids[0],0);}else if(d===23){assert.deepEqual(types,[2,1,1]);set(ids[0],options.i2cFailure?-35:0);set(ids[2],1);}else if(d===22){assert.deepEqual(types,[2,1,7,1]);values.set(ids[2],[options.distance??42]);set(ids[0],0);}else throw Error(`unsupported syscall ${d}`);break;}
+ else if(d===10){assert.deepEqual(types,[2,3,3,1,1]);tones.push({tick,hz:get(ids[1]),ms:get(ids[2]),volume:get(ids[4])});set(ids[0],0);}else if(d===21){assert.deepEqual(types,[2,1,7,1]);assert.deepEqual(get(ids[2]),[2,66]);assert.equal(get(ids[3]),1);
+  set(ids[0],options.sonar?.('write',get(ids[1])+1,tick)??0);
+ }else if(d===23){assert.deepEqual(types,[2,1,1]);const status=options.sonar?.('status',get(ids[1])+1,tick);
+  set(ids[0],status?.code??(options.i2cFailure?-35:0));set(ids[2],status?.count??1);}else if(d===22){assert.deepEqual(types,[2,1,7,1]);assert.equal(get(ids[3]),1);
+  const sample=options.sonar?.('read',get(ids[1])+1,tick);
+  values.set(ids[2],sample?.bytes??[options.distance??42]);set(ids[0],sample?.code??0);}else throw Error(`unsupported syscall ${d}`);break;}
  default:throw Error(`unsupported opcode ${op}`);
  }
  assert.ok(next>=model.clumps[taskIndex]&&next<=tasks[taskIndex].end,'branch stays in clump');pc=next;

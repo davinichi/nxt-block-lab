@@ -41,6 +41,16 @@ export function compile(program){
  const syncMask=temp('u8'),syncRunMask=temp('u8'),syncRunSpeed=temp('s8'),syncRunTurn=temp('s8');
  let tankLockHeld=false;const tank=hasTank?{mutex:a.scalar('mutex',0xffffffff),active:temp('u8'),finished:temp('u8'),left:temp('u8'),right:temp('u8'),ls:temp('s8'),rs:temp('s8'),lp:temp('s32'),rp:temp('s32'),error:temp(),generation:temp('u32')}:null;
  // BRAKE must use MOTORON + BRAKE, zero power, RUNNING. IDLE forces coast in firmware.
+ // An error handler keeps this mutex until STOP. Other clumps cannot restart
+ // motors, overwrite the diagnostic, play a completion tone or end it early.
+ const outputLock=parallel.length||events.length||tank?a.scalar('mutex',0xffffffff):null;
+ const setOutput=a.setOutput.bind(a);
+ function output(action){
+  if(outputLock!==null)a.emit(OP.ACQUIRE,outputLock);
+  action();
+  if(outputLock!==null)a.emit(OP.RELEASE,outputLock);
+ }
+ a.setOutput=(...args)=>output(()=>setOutput(...args));
  const rawStop=(mask=7,coast=false)=>{for(const p of portList(mask))a.setOutput(c(p,'u8'),[[1,c(coast?0:3,'u8')],[2,zero],[5,zero],[6,c(coast?0:32,'u8')],[8,zero],[0,c(7,'u8')]]);};
  function releaseSync(mask){cancelTank(mask);for(const pair of [3,5,6].filter(p=>syncPairs.has(p)))if(pair&mask){const next=fresh('sync_keep');a.branch('!=',syncMask,c(pair),next);rawStop(pair);move(syncMask,zero);move(syncRunMask,zero);a.label(next);}}
  // Ratio feedback owns a pair until a command touches either wheel.
@@ -119,50 +129,93 @@ export function compile(program){
  const lists=new Map(),timerOrigin=temp('u32'),logOpen=temp('u8'),logFull=temp('u8'),logHandle=temp('u8'),logBytes=temp('u32');
  a.emit(OP.GETTICK,timerOrigin);
  function numericList(name){if(typeof name!=='string'||!name.trim()||name.length>40)throw Error('リスト名は1〜40文字で指定してください。');if(!lists.has(name))lists.set(name,{data:a.array('float',Array(32).fill(0)),length:temp('u8')});return lists.get(name);}
- function listIndex(value,list){const v=checked(value,1,32,'リスト番号'),index=temp('u8');move(index,v);a.branch('!=',v,index,fail);a.branch('>',index,list.length,fail);a.emit(OP.SUB,index,index,one);return index;}
+ function listIndex(value,list){const v=checked(value,1,32,'リスト番号','float',fault('ERR LIST INDEX')),index=temp('u8');move(index,v);a.branch('!=',v,index,fault('ERR LIST INDEX'));a.branch('>',index,list.length,fault('ERR LIST INDEX'));a.emit(OP.SUB,index,index,one);return index;}
  function textBytes(text){return [...new TextEncoder().encode(text),0];}
  function drawText(text,row=1,clear=false,numberValue){
   if(!Number.isInteger(row)||row<1||row>8)throw Error('画面の行は1〜8で指定してください。');
   if(!/^[ -~]{0,16}$/.test(text))throw Error('NXT画面の文字は半角英数字・記号で16文字以内にしてください。');
   const args=a.cluster([{type:'s8'},{type:'cluster',fields:[{type:'s16'},{type:'s16',value:(8-row)*8}]},{type:'u8[]',value:textBytes(text)},{type:'u32',value:clear?1:0}]);
   if(numberValue!==undefined)a.emit(0x1f,args.fields[2],expression(numberValue));
-  a.syscall(13,args);
+  output(()=>a.syscall(13,args));
  }
- function closeLog(){const done=fresh('log_closed');a.branch('==',logOpen,zero,done);writeLogBytes(a.array('u8',[0,0]),true);const args=a.cluster([{type:'u16'},{type:'u8'}]);move(args.fields[1],logHandle);a.syscall(5,args);move(logOpen,zero);a.branch('!=',args.fields[0],zero,fail);a.label(done);}
- function writeLogBytes(buffer,terminator=false){const args=a.cluster([{type:'u16'},{type:'u8'},{type:'u8[]',value:[0]},{type:'u32'}]),count=temp('u32'),total=temp('u32');move(args.fields[1],logHandle);move(args.fields[2],buffer);a.emit(OP.ARRSIZE,count,buffer);a.emit(OP.SUB,count,count,one);a.emit(OP.ADD,total,logBytes,count);a.branch('>',total,c(terminator?8192:8191),fail);move(args.fields[3],count);a.syscall(4,args);a.branch('!=',args.fields[0],zero,fail);a.branch('!=',args.fields[3],count,fail);move(logBytes,total);}
+ function closeLog(){const done=fresh('log_closed');a.branch('==',logOpen,zero,done);writeLogBytes(a.array('u8',[0,0]),true);const args=a.cluster([{type:'u16'},{type:'u8'}]);move(args.fields[1],logHandle);a.syscall(5,args);move(logOpen,zero);a.branch('!=',args.fields[0],zero,fault('ERR CSV CLOSE'));a.label(done);}
+ function writeLogBytes(buffer,terminator=false){const args=a.cluster([{type:'u16'},{type:'u8'},{type:'u8[]',value:[0]},{type:'u32'}]),count=temp('u32'),total=temp('u32');move(args.fields[1],logHandle);move(args.fields[2],buffer);a.emit(OP.ARRSIZE,count,buffer);a.emit(OP.SUB,count,count,one);a.emit(OP.ADD,total,logBytes,count);a.branch('>',total,c(terminator?8192:8191),fault('ERR CSV WRITE'));move(args.fields[3],count);a.syscall(4,args);a.branch('!=',args.fields[0],zero,fault('ERR CSV WRITE'));a.branch('!=',args.fields[3],count,fault('ERR CSV WRITE'));move(logBytes,total);}
 
- function scan(x){if(++nodes>10000)throw Error('プログラムが大きすぎます。');if(!x||typeof x!=='object')return;if(x.sensor){const {kind,port}=x.sensor;if(!modes[kind]||!Number.isInteger(port)||port<1||port>4)throw Error('NXTセンサーの種類・ポートを確認してください。');if(sensors.has(port)&&sensors.get(port)!==kind)throw Error(`ポート${port}に異なる種類・モードのセンサーが指定されています。`);sensors.set(port,kind);}for(const v of Object.values(x))if(v&&typeof v==='object')scan(v);}
+ let usesLog=false;
+ function scan(x){if(++nodes>10000)throw Error('プログラムが大きすぎます。');if(!x||typeof x!=='object')return;if(x.type==='logStart'||x.type==='logValue'||x.type==='logEnd')usesLog=true;if(x.sensor){const {kind,port}=x.sensor;if(!modes[kind]||!Number.isInteger(port)||port<1||port>4)throw Error('NXTセンサーの種類・ポートを確認してください。');if(sensors.has(port)&&sensors.get(port)!==kind)throw Error(`ポート${port}に異なる種類・モードのセンサーが指定されています。`);sensors.set(port,kind);}for(const v of Object.values(x))if(v&&typeof v==='object')scan(v);}
  scan(program);
- function checked(value,min,max,label,type='float'){if(typeof value==='number'&&(!Number.isFinite(value)||value<min||value>max))throw Error(`${label}は${min}〜${max}で指定してください。`);const v=expression(value);a.branch('<',v,c(min),fail);a.branch('>',v,c(max),fail);const d=temp(type);move(d,v);return d;}
+ function checked(value,min,max,label,type='float',invalid=fail){if(typeof value==='number'&&(!Number.isFinite(value)||value<min||value>max))throw Error(`${label}は${min}〜${max}で指定してください。`);const v=expression(value);a.branch('<',v,c(min),invalid);a.branch('>',v,c(max),invalid);const d=temp(type);move(d,v);return d;}
  function elapsedStart(){const t=temp('u32');a.emit(OP.GETTICK,t);return t;}
- function timeout(start,ms){const now=temp('u32'),delta=temp('u32');a.emit(OP.GETTICK,now);a.emit(OP.SUB,delta,now,start);a.branch('>',delta,c(ms,'u32'),fail);}
+ const faults=new Map();
+ function fault(message){
+  if(!faults.has(message))faults.set(message,fresh('fault'));
+  return faults.get(message);
+ }
+ function timeout(start,ms,destination=fault('ERR MOTOR TIME')){const now=temp('u32'),delta=temp('u32');a.emit(OP.GETTICK,now);a.emit(OP.SUB,delta,now,start);a.branch('>',delta,c(ms,'u32'),destination);}
  function waitSeconds(seconds){const v=checked(seconds,0,60,'待ち時間（秒）'),ms=temp('u32');a.emit(OP.MUL,ms,v,c(1000));a.wait(ms);}
  // Sensor configuration is completed before any movement begins.
- for(const [port,kind] of sensors){const p=c(port-1,'u8'),[type,mode]=modes[kind],bad=temp('u8'),loop=fresh('sensor_ready'),start=elapsedStart();a.setInput(c(type,'u8'),p,0);a.setInput(c(mode,'u8'),p,1);a.setInput(one,p,5);a.label(loop);a.wait(c(10,'u32'));timeout(start,2000);a.getInput(bad,p,5);a.branch('!=',bad,zero,loop);if(kind==='distance')a.wait(c(100,'u32'));}
+ for(const [port,kind] of sensors){const p=c(port-1,'u8'),[type,mode]=modes[kind],bad=temp('u8'),loop=fresh('sensor_ready'),start=elapsedStart();a.setInput(c(type,'u8'),p,0);a.setInput(c(mode,'u8'),p,1);a.setInput(one,p,5);a.label(loop);a.wait(c(10,'u32'));timeout(start,2000,fault('ERR INIT P'+port));a.getInput(bad,p,5);a.branch('!=',bad,zero,loop);if(kind==='distance')a.wait(c(100,'u32'));}
+ // Runtime state belongs to the physical port. Each expression returns its
+ // own copy so subsequent reads cannot change the left operand of a comparison.
+ const sonar=new Map();
  function ultrasonic(port){
+  if(!sonar.has(port))sonar.set(port,{
+   valid:temp('u8'),tick:temp('u32'),value:temp('u8'),
+   lock:parallel.length||events.length?a.scalar('mutex',0xffffffff):null
+  });
+  const cache=sonar.get(port),result=temp(),age=temp('u32'),attempt=temp('u8');
+  const miss=fresh('us_miss'),retry=fresh('us_try'),poll=fresh('us_poll');
+  const failed=fresh('us_retry'),done=fresh('us_done'),got=fresh('us_data');
   const write=a.cluster([{type:'s8'},{type:'u8',value:port-1},{type:'u8[]',value:[2,66]},{type:'u8',value:1}]);
   const status=a.cluster([{type:'s8'},{type:'u8',value:port-1},{type:'u8'}]);
   const read=a.cluster([{type:'s8'},{type:'u8',value:port-1},{type:'u8[]',value:[0]},{type:'u8',value:1}]);
-  a.syscall(0x15,write);a.branch('!=',write.fields[0],zero,fail);const start=elapsedStart(),loop=fresh('i2c'),ready=fresh('i2c_ready');a.label(loop);a.wait(c(10,'u32'));timeout(start,1000);a.syscall(0x17,status);a.branch('<',status.fields[0],zero,fail);a.branch('!=',status.fields[0],zero,loop);a.branch('>=',status.fields[2],one,ready);a.jump(loop);a.label(ready);a.syscall(0x16,read);a.branch('!=',read.fields[0],zero,fail);const len=temp('u16');a.emit(OP.ARRSIZE,len,read.fields[2]);a.branch('<',len,one,fail);const result=temp();a.emit(OP.INDEX,result,read.fields[2],zero);return result;
+  if(cache.lock!==null)a.emit(OP.ACQUIRE,cache.lock);
+  a.branch('==',cache.valid,zero,miss);
+  a.emit(OP.GETTICK,age);a.emit(OP.SUB,age,age,cache.tick);
+  a.branch('<',age,c(50,'u32'),done);
+  a.label(miss);move(cache.valid,zero);move(attempt,zero);
+  a.label(retry);a.emit(OP.ADD,attempt,attempt,one);
+  a.syscall(0x15,write);a.branch('!=',write.fields[0],zero,failed);
+  const start=elapsedStart();
+  a.label(poll);a.wait(c(10,'u32'));
+  a.syscall(0x17,status);a.branch('<',status.fields[0],zero,failed);
+  const pending=fresh('us_pending');
+  a.branch('!=',status.fields[0],zero,pending);
+  a.branch('>=',status.fields[2],one,got);
+  a.label(pending);a.emit(OP.GETTICK,age);a.emit(OP.SUB,age,age,start);
+  a.branch('<',age,c(100,'u32'),poll);a.jump(failed);
+  a.label(got);move(read.fields[3],one);a.syscall(0x16,read);
+  a.branch('!=',read.fields[0],zero,failed);
+  const len=temp('u16');a.emit(OP.ARRSIZE,len,read.fields[2]);
+  a.branch('!=',len,one,failed);
+  a.emit(OP.INDEX,cache.value,read.fields[2],zero);
+  a.emit(OP.GETTICK,cache.tick);move(cache.valid,one);a.jump(done);
+  a.label(failed);
+  // Only a successful read refreshes the timestamp. Never drive on stale data.
+  a.branch('>=',attempt,c(4),fault('ERR SONAR P'+port));
+  a.wait(c(50,'u32'));a.jump(retry);
+  a.label(done);move(result,cache.value);
+  if(cache.lock!==null)a.emit(OP.RELEASE,cache.lock);
+  return result;
  }
  function rounded(x,mode){const integer=temp('s32'),result=temp(),done=fresh('rounded');a.branch('<',x,c(-1e9),fail);a.branch('>',x,c(1e9),fail);move(integer,x);move(result,integer);a.branch(mode==='floor'?'<=':'>=',result,x,done);a.emit(mode==='floor'?OP.SUB:OP.ADD,result,result,one);a.label(done);return result;}
  function expression(v){
   if(typeof v==='number'){if(!Number.isFinite(v)||Math.abs(v)>1e9)throw Error('数値は±10億の範囲で指定してください。');return c(v,'float');}
   if(!v||typeof v!=='object')throw Error('数値・条件が空欄です。');
   if(v.var)return variable(v.var);
-  if(v.math){const x=expression(v.math.value),d=temp();switch(v.math.fn){case 'abs':a.emit(OP.ABS,d,x);return d;case 'sqrt':a.branch('<',x,zero,fail);a.emit(OP.SQRT,d,x);return d;case 'floor':case 'ceil':return rounded(x,v.math.fn);default:throw Error('この数値関数は標準NXT版では未対応です。');}}
+  if(v.math){const x=expression(v.math.value),d=temp();switch(v.math.fn){case 'abs':a.emit(OP.ABS,d,x);return d;case 'sqrt':a.branch('<',x,zero,fault('ERR MATH'));a.emit(OP.SQRT,d,x);return d;case 'floor':case 'ceil':return rounded(x,v.math.fn);default:throw Error('この数値関数は標準NXT版では未対応です。');}}
   if(v.numeric){const n=v.numeric,x=expression(n.a),y=n.b===undefined?null:expression(n.b),d=temp(),done=fresh('numeric');
    if(n.op==='round'){a.emit(OP.ADD,d,x,c(.5,'float'));return rounded(d,'floor');}
    if(n.op==='min'||n.op==='max'){move(d,x);a.branch(n.op==='min'?'<=':'>=',x,y,done);move(d,y);a.label(done);return d;}
    if(n.op==='clamp'){const low=expression(n.low),high=expression(n.high);a.branch('>',low,high,fail);move(d,x);const above=fresh('clamp');a.branch('>=',d,low,above);move(d,low);a.label(above);a.branch('<=',d,high,done);move(d,high);a.label(done);return d;}
-   if(n.op==='mod'){const q=temp(),i=temp('s32');a.branch('==',y,zero,fail);a.emit(OP.DIV,q,x,y);a.branch('<',q,c(-1e9),fail);a.branch('>',q,c(1e9),fail);move(i,q);a.emit(OP.MUL,d,i,y);a.emit(OP.SUB,d,x,d);return d;}
+   if(n.op==='mod'){const q=temp(),i=temp('s32');a.branch('==',y,zero,fault('ERR MOD'));a.emit(OP.DIV,q,x,y);a.branch('<',q,c(-1e9),fault('ERR MOD'));a.branch('>',q,c(1e9),fault('ERR MOD'));move(i,q);a.emit(OP.MUL,d,i,y);a.emit(OP.SUB,d,x,d);return d;}
    if(n.op==='random'){const low=rounded(x,'ceil'),high=rounded(y,'floor'),span=temp('u32'),random=temp('u32'),part=temp('u32'),args=a.cluster([{type:'s16'}]);a.branch('>',low,high,fail);a.emit(OP.SUB,span,high,low);a.emit(OP.ADD,span,span,one);a.syscall(24,args);a.emit(OP.ADD,random,args.fields[0],c(32768));a.emit(OP.MOD,random,random,c(32768));a.emit(OP.MUL,random,random,c(65536));a.syscall(24,args);a.emit(OP.ADD,part,args.fields[0],c(32768));a.emit(OP.ADD,random,random,part);a.emit(OP.MOD,random,random,span);a.emit(OP.ADD,d,low,random);return d;}
    throw Error('未対応の演算です。');
   }
   if(v.pid){const p=v.pid,state=pidState(p.name),target=expression(p.target),measured=expression(p.measured),kp=expression(p.kp),ki=expression(p.ki),kd=expression(p.kd),now=temp('u32'),elapsed=temp('u32'),error=temp(),dt=temp(),term=temp(),output=temp(),done=fresh('pid_done'),first=fresh('pid_first');
    a.emit(OP.GETTICK,now);a.emit(OP.SUB,error,target,measured);a.branch('==',state.ready,zero,first);a.emit(OP.SUB,elapsed,now,state.tick);a.branch('==',elapsed,zero,done);a.emit(OP.DIV,dt,elapsed,c(1000));a.emit(OP.MUL,term,error,dt);a.emit(OP.ADD,state.integral,state.integral,term);a.emit(OP.SUB,term,error,state.error);a.emit(OP.DIV,term,term,dt);a.emit(OP.MUL,output,kd,term);a.emit(OP.MUL,term,ki,state.integral);a.emit(OP.ADD,output,output,term);const sum=fresh('pid_sum');a.jump(sum);a.label(first);move(output,zero);move(state.ready,one);a.label(sum);a.emit(OP.MUL,term,kp,error);a.emit(OP.ADD,state.output,output,term);move(state.error,error);move(state.tick,now);a.label(done);move(output,state.output);return output;
   }
-  if(v.battery){const args=a.cluster([{type:'s8'},{type:'u8[]',value:textBytes('Ui.mod')},{type:'u16',value:4},{type:'u16',value:2},{type:'u8[]',value:[0,0]}]),len=temp('u16'),lo=temp('u8'),hi=temp('u8'),volts=temp();a.syscall(32,args);a.branch('!=',args.fields[0],zero,fail);a.emit(OP.ARRSIZE,len,args.fields[4]);a.branch('!=',len,c(2),fail);a.emit(OP.INDEX,lo,args.fields[4],zero);a.emit(OP.INDEX,hi,args.fields[4],one);a.emit(OP.MUL,volts,hi,c(256));a.emit(OP.ADD,volts,volts,lo);a.emit(OP.DIV,volts,volts,c(1000));return volts;}
+  if(v.battery){const args=a.cluster([{type:'s8'},{type:'u8[]',value:textBytes('Ui.mod')},{type:'u16',value:4},{type:'u16',value:2},{type:'u8[]',value:[0,0]}]),len=temp('u16'),lo=temp('u8'),hi=temp('u8'),volts=temp();a.syscall(32,args);a.branch('!=',args.fields[0],zero,fault('ERR BATTERY'));a.emit(OP.ARRSIZE,len,args.fields[4]);a.branch('!=',len,c(2),fault('ERR BATTERY'));a.emit(OP.INDEX,lo,args.fields[4],zero);a.emit(OP.INDEX,hi,args.fields[4],one);a.emit(OP.MUL,volts,hi,c(256));a.emit(OP.ADD,volts,volts,lo);a.emit(OP.DIV,volts,volts,c(1000));return volts;}
   if(v.timer){const now=temp('u32'),delta=temp('u32'),seconds=temp();a.emit(OP.GETTICK,now);a.emit(OP.SUB,delta,now,timerOrigin);a.emit(OP.DIV,seconds,delta,c(1000));return seconds;}
   if(v.listLength!==undefined)return numericList(v.listLength).length;
   if(v.listItem){const list=numericList(v.listItem.name),index=listIndex(v.listItem.index,list),result=temp();a.emit(OP.INDEX,result,list.data,index);return result;}
@@ -173,7 +226,7 @@ export function compile(program){
   if(v.op){
    const left=expression(v.left),dest=temp(comparisons[v.op]||['and','or'].includes(v.op)?'u8':'float');
    if(['and','or'].includes(v.op)){const done=fresh('logic');move(dest,c(v.op==='and'?0:1));a.branch(v.op==='and'?'==':'!=',left,zero,done);a.compare('!=',dest,expression(v.right),zero);a.label(done);return dest;}
-   const right=expression(v.right);if(comparisons[v.op])a.compare(comparisons[v.op],dest,left,right);else{const op={add:OP.ADD,sub:OP.SUB,mul:OP.MUL,div:OP.DIV}[v.op];if(op===undefined)throw Error('この計算はNXT版では未対応です。');if(v.op==='div')a.branch('==',right,zero,fail);a.emit(op,dest,left,right);}return dest;
+   const right=expression(v.right);if(comparisons[v.op])a.compare(comparisons[v.op],dest,left,right);else{const op={add:OP.ADD,sub:OP.SUB,mul:OP.MUL,div:OP.DIV}[v.op];if(op===undefined)throw Error('この計算はNXT版では未対応です。');if(v.op==='div')a.branch('==',right,zero,fault('ERR DIV ZERO'));a.emit(op,dest,left,right);}return dest;
   }throw Error('対応していない数値・条件です。');
  }
  function motor(mask,speed,limit=zero,forcePower=false){releaseSync(mask);const value=checked(speed,-100,100,forcePower?'パワー':'速さ','s8');for(const p of portList(mask)){
@@ -185,7 +238,7 @@ export function compile(program){
  function chain(list,depth=0){if(depth>30)throw Error('ブロックの入れ子が深すぎます。');if(!Array.isArray(list))throw Error('命令の並びが正しくありません。');for(const s of list){
   if(ramp&&finiteRamp(s)&&!s.rampBypass){
    const legacy=fresh('ramp_disabled'),done=fresh('ramp_complete'),config={mode:temp('u8'),up:temp(),down:temp()};a.emit(OP.ACQUIRE,ramp.mutex);for(const k of ['mode','up','down'])move(config[k],ramp[k]);a.emit(OP.RELEASE,ramp.mutex);a.branch('==',config.mode,zero,legacy);
-   emitRamp(s,{a,c,temp,fresh,move,zero,one,checked,portList,controls,ramp:config,motorTank,tank,releaseSync,rawStop,finishMotor,fail});a.jump(done);a.label(legacy);chain([{...s,rampBypass:true}],depth+1);a.label(done);continue;
+   emitRamp(s,{a,c,temp,fresh,move,zero,one,checked,portList,controls,ramp:config,motorTank,tank,releaseSync,rawStop,finishMotor,fail,timeoutFault:fault('ERR MOTOR TIME')});a.jump(done);a.label(legacy);chain([{...s,rampBypass:true}],depth+1);a.label(done);continue;
   }
   switch(s.type){
   case 'ramp':{if(!['off','trapezoid','scurve'].includes(s.mode))throw Error('加減速方式を選んでください。');const up=checked(s.upSeconds,0,10,'加速時間（秒）'),down=checked(s.downSeconds,0,10,'減速時間（秒）');a.emit(OP.ACQUIRE,ramp.mutex);a.emit(OP.MUL,ramp.up,up,c(1000));a.emit(OP.MUL,ramp.down,down,c(1000));move(ramp.mode,c({off:0,trapezoid:1,scurve:2}[s.mode]));a.emit(OP.RELEASE,ramp.mutex);break;}
@@ -201,13 +254,13 @@ export function compile(program){
   case 'displayNumber':drawText('',s.row,false,s.value);break;
   case 'timerReset':a.emit(OP.GETTICK,timerOrigin);break;
   case 'listClear':move(numericList(s.name).length,zero);break;
-  case 'listAdd':{const list=numericList(s.name);a.branch('>=',list.length,c(32),fail);a.emit(OP.REPLACE,list.data,list.data,list.length,expression(s.value));a.emit(OP.ADD,list.length,list.length,one);break;}
+  case 'listAdd':{const list=numericList(s.name);a.branch('>=',list.length,c(32),fault('ERR LIST FULL'));a.emit(OP.REPLACE,list.data,list.data,list.length,expression(s.value));a.emit(OP.ADD,list.length,list.length,one);break;}
   case 'listSet':{const list=numericList(s.name),index=listIndex(s.index,list);a.emit(OP.REPLACE,list.data,list.data,index,expression(s.value));break;}
-  case 'logStart':{if(!/^[A-Za-z0-9_-]{1,15}$/.test(s.name))throw Error('CSV名は半角英数字・-・_で1〜15文字にしてください。');a.branch('!=',logOpen,zero,fail);const args=a.cluster([{type:'u16'},{type:'u8'},{type:'u8[]',value:textBytes(s.name+'.csv')},{type:'u32',value:8192}]);a.syscall(1,args);const opened=fresh('log_created');a.branch('!=',args.fields[0],c(0x8f00,'u16'),opened);const remove=a.cluster([{type:'u16'},{type:'u8[]',value:textBytes(s.name+'.csv')}]);a.syscall(8,remove);a.branch('!=',remove.fields[0],zero,fail);move(args.fields[3],c(8192,'u32'));a.syscall(1,args);a.label(opened);a.branch('!=',args.fields[0],zero,fail);move(logHandle,args.fields[1]);move(logOpen,one);move(logFull,zero);move(logBytes,zero);break;}
+  case 'logStart':{if(!/^[A-Za-z0-9_-]{1,15}$/.test(s.name))throw Error('CSV名は半角英数字・-・_で1〜15文字にしてください。');a.branch('!=',logOpen,zero,fault('ERR CSV OPEN'));const args=a.cluster([{type:'u16'},{type:'u8'},{type:'u8[]',value:textBytes(s.name+'.csv')},{type:'u32',value:8192}]);a.syscall(1,args);const opened=fresh('log_created');a.branch('!=',args.fields[0],c(0x8f00,'u16'),opened);const remove=a.cluster([{type:'u16'},{type:'u8[]',value:textBytes(s.name+'.csv')}]);a.syscall(8,remove);a.branch('!=',remove.fields[0],zero,fault('ERR CSV OPEN'));move(args.fields[3],c(8192,'u32'));a.syscall(1,args);a.label(opened);a.branch('!=',args.fields[0],zero,fault('ERR CSV OPEN'));move(logHandle,args.fields[1]);move(logOpen,one);move(logFull,zero);move(logBytes,zero);break;}
   case 'logValue':{
    const done=fresh('log_value_done'),full=fresh('log_capacity');
    // Once capacity is exhausted, skip even the value expression and continue driving.
-   a.branch('!=',logFull,zero,done);a.branch('==',logOpen,zero,fail);
+   a.branch('!=',logFull,zero,done);a.branch('==',logOpen,zero,fault('ERR CSV CLOSED'));
    const text=a.array('u8',[0]),needed=temp('u32');a.emit(0x1f,text,expression(s.value));
    // Reserve a complete numeric row, CRLF and the file's trailing NUL before writing.
    a.emit(OP.ARRSIZE,needed,text);a.emit(OP.ADD,needed,needed,c(2));a.emit(OP.ADD,needed,needed,logBytes);a.branch('>',needed,c(8192),full);
@@ -301,7 +354,7 @@ export function compile(program){
   case 'tank':continuousTank({...s,leftPort:2,rightPort:4});break;
   case 'stop':stop(s.ports??7,s.mode==='coast');break;
   case 'wait':waitSeconds(s.seconds);break;
-  case 'tone':{const hz=checked(s.frequency,220,14000,'周波数','u16'),ms=checked(s.ms,0,10000,'音の長さ（ミリ秒）','u16'),t=a.cluster([{type:'s8'},{type:'u16'},{type:'u16'},{type:'u8'},{type:'u8',value:2}]);move(t.fields[1],hz);move(t.fields[2],ms);a.syscall(10,t);a.wait(ms);break;}
+  case 'tone':{const hz=checked(s.frequency,220,14000,'周波数','u16'),ms=checked(s.ms,0,10000,'音の長さ（ミリ秒）','u16'),t=a.cluster([{type:'s8'},{type:'u16'},{type:'u16'},{type:'u8'},{type:'u8',value:2}]);move(t.fields[1],hz);move(t.fields[2],ms);output(()=>a.syscall(10,t));a.wait(ms);break;}
   case 'encoderReset':releaseSync(s.ports);for(const p of portList(s.ports))a.setOutput(c(p,'u8'),[[0,c(64,'u8')]]);a.wait(c(1,'u32'));break;
   case 'set':move(variable(s.name),expression(s.value));break;
   case 'if':{const done=fresh('if_end');for(const b of s.branches){const next=fresh('else');a.branch('==',expression(b.condition),zero,next);chain(b.body,depth+1);a.jump(done);a.label(next);}chain(s.otherwise??[],depth+1);a.label(done);break;}
@@ -317,7 +370,25 @@ export function compile(program){
  chain(program.main);
  naturalFinish();
  function naturalFinish(){if(events.length){a.emit(OP.FINCLUMP,0xffff,0xffff);return;}if(!parallel.length){a.jump(end);return;}const more=fresh('starts_remaining');a.emit(OP.ACQUIRE,finishMutex);a.emit(OP.SUB,remaining,remaining,one);a.branch('!=',remaining,zero,more);a.emit(OP.RELEASE,finishMutex);a.jump(end);a.label(more);a.emit(OP.RELEASE,finishMutex);a.emit(OP.FINCLUMP,0xffff,0xffff);}
- function endings(){a.label(fail);stop();a.emit(OP.STOP,0xffff);a.label(end);stop();if(tank)move(tank.finished,one);closeLog();a.emit(events.length||parallel.length?OP.STOP:OP.FINCLUMP,...(events.length||parallel.length?[0xffff]:[0xffff,0xffff]));}
+ function endings(){
+  a.label(end);stop();if(tank)move(tank.finished,one);if(usesLog)closeLog();
+  if(events.length||parallel.length){
+   if(outputLock!==null)a.emit(OP.ACQUIRE,outputLock);
+   a.emit(OP.STOP,0xffff);
+  }else a.emit(OP.FINCLUMP,0xffff,0xffff);
+  // Branches must remain in their own clump. Select a short ASCII message,
+  // then take exclusive control for the entire five-second display interval.
+  const show=fresh('show_fault');
+  const args=a.cluster([{type:'s8'},{type:'cluster',fields:[{type:'s16'},{type:'s16',value:32}]},{type:'u8[]',value:textBytes('ERR VALUE')},{type:'u32',value:1}]);
+  for(const [text,label] of faults){
+   a.label(label);move(args.fields[2],a.array('u8',textBytes(text)));a.jump(show);
+  }
+  faults.clear();
+  a.label(fail);a.label(show);
+  if(outputLock!==null)a.emit(OP.ACQUIRE,outputLock);
+  for(const port of [0,1,2])setOutput(c(port,'u8'),[[1,c(3,'u8')],[2,zero],[5,zero],[6,c(32,'u8')],[8,zero],[0,c(7,'u8')]]);
+  a.syscall(13,args);a.wait(c(5000,'u32'));a.emit(OP.STOP,0xffff);
+ }
  endings();
  parallel.forEach(body=>{a.beginClump();fail=fresh('start_fault');end=fresh('start_end');const boot=fresh('start_boot');a.label(boot);a.wait(c(1,'u32'));a.branch('==',ready,zero,boot);chain(body);naturalFinish();endings();});
  events.forEach((event,index)=>{

@@ -41,5 +41,5 @@ test('a second start finishing does not interrupt a distance move',()=>{
  const r=run({main:[wait(.05)],parallel:[[distance(50,720)]]});assert.equal(r.motors[1].distance,720);assert.equal(r.motors[2].distance,720);assert.equal(r.halted,'STOP');
 });
 test('stalled distance movement times out and stops every motor',()=>{
- const r=run([distance(50,720)],{stalled:true,stepBudget:1500000});assert.equal(r.halted,'STOP');assert(r.tick>=60000&&r.tick<60100);assert(r.motors.every(m=>!m.run));
+ const r=run([distance(50,720)],{stalled:true,stepBudget:1500000});assert.equal(r.halted,'STOP');assert(r.screens[0].tick>=60000&&r.screens[0].tick<60100);assert.equal(r.screens[0].text,'ERR MOTOR TIME');assert(r.events.at(-1).tick<=r.screens[0].tick);assert(r.motors.every(m=>!m.run));
 });

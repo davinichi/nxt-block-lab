@@ -13,10 +13,10 @@ test('numeric lists store values independently and use one-based indexes',()=>{
  assert.deepEqual(r.screens.map(s=>s.text),['4.25','2','0','-2']);
 });
 test('invalid fractional or missing list index halts before later commands',()=>{
- for(const index of [.5,1.5,2]){const r=run([{type:'set',name:'index',value:index},{type:'listAdd',name:'A',value:5},{type:'displayNumber',row:1,value:{listItem:{name:'A',index:{var:'index'}}}}]);assert.equal(r.halted,'STOP');assert.equal(r.screens.length,0);}
+ for(const index of [.5,1.5,2]){const r=run([{type:'set',name:'index',value:index},{type:'listAdd',name:'A',value:5},{type:'displayNumber',row:1,value:{listItem:{name:'A',index:{var:'index'}}}}]);assert.equal(r.halted,'STOP');assert.deepEqual(r.screens.map(s=>s.text),['ERR LIST INDEX']);}
 });
 test('list capacity is bounded to32, overflow stops the program',()=>{
- const r=run([{type:'repeat',count:33,body:[{type:'listAdd',name:'A',value:1}]},{type:'displayClear'}]);assert.equal(r.halted,'STOP');assert.equal(r.screens.length,0);
+ const r=run([{type:'repeat',count:33,body:[{type:'listAdd',name:'A',value:1}]},{type:'displayClear'}]);assert.equal(r.halted,'STOP');assert.deepEqual(r.screens.map(s=>s.text),['ERR LIST FULL']);
 });
 test('CSV writes one numeric field per row and closes explicitly',()=>{
  const r=run([{type:'logStart',name:'Measure'},{type:'logValue',value:12.5},{type:'logValue',value:-3},{type:'logEnd'}]);const f=r.files.get('Measure.csv');assert.equal(new TextDecoder().decode(Uint8Array.from(f.data)),'12.5\r\n-3\r\n\0');assert.equal(f.closed,true);

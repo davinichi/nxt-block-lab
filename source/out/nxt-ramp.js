@@ -47,7 +47,7 @@ export function emitRamp(s,e){
  a.label(loop);a.emit(OP.GETTICK,now);a.emit(OP.SUB,elapsed,now,began);
  if(timed){a.branch('>=',elapsed,target,done);a.emit(OP.SUB,remaining,target,elapsed);}
  else{
-  a.branch('>',elapsed,c(120000),fail);move(progress,target);const busy=temp('u8');move(busy,zero);
+  a.branch('>',elapsed,c(120000),e.timeoutFault);move(progress,target);const busy=temp('u8');move(busy,zero);
   for(let i=0;i<ports.length;i++){const skip=fresh('ramp_progress'),positive=fresh('ramp_progress_sign'),notMin=fresh('ramp_progress_min'),stopped=fresh('ramp_idle'),state=temp('u8'),position=temp('s32'),delta=temp();a.branch('==',weights[i],zero,skip);a.emit(OP.GETOUT,state,c(ports[i],'u8'),6);a.branch('==',state,zero,stopped);a.emit(OP.ADD,busy,busy,one);a.label(stopped);a.emit(OP.GETOUT,position,c(ports[i],'u8'),14);a.emit(OP.SUB,delta,position,origins[i]);a.branch('>=',base[i],zero,positive);a.emit(OP.NEG,delta,delta);a.label(positive);a.branch('>=',delta,progress,notMin);move(progress,delta);a.label(notMin);a.label(skip);}
   if(turning){
    // Preserve heading-based turn completion, including drift of a pivot wheel.

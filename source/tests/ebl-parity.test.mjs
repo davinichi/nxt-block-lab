@@ -8,7 +8,7 @@ const wait=seconds=>({type:'wait',seconds});
 const op=(op,left,right)=>({op,left,right});
 test('battery voltage decodes millivolts; read failures stop before using data',()=>{
  const r=run([display({battery:true})],{batteryMv:7654});assert.equal(r.screens[0].text,'7.65');
- for(const options of [{batteryError:true},{batteryShort:true}]){const r=run([display({battery:true}),tone(440)],options);assert.equal(r.halted,'STOP');assert.equal(r.screens.length,0);assert.equal(r.tones.length,0);}
+ for(const options of [{batteryError:true},{batteryShort:true}]){const r=run([display({battery:true}),tone(440)],options);assert.equal(r.halted,'STOP');assert.deepEqual(r.screens.map(s=>s.text),['ERR BATTERY']);assert.equal(r.tones.length,0);}
  const low=run([{type:'if',branches:[{condition:op('lt',{battery:true},7),body:[tone(440)]}],otherwise:[tone(880)]}],{batteryMv:6500});assert.equal(low.tones[0].hz,440);
 });
 test('numeric functions retain fractional remainder and EBL rounding',()=>{
