@@ -11,3 +11,21 @@ export function installStackDuplicate(B){
  const item=B.ContextMenuRegistry.registry.getItem('blockDuplicate');
  if(item)item.callback=({block})=>{if(!block)return;const data=stackCopyData(block);if(data)B.clipboard.paste(data,block.workspace);};
 }
+
+// Keep the selected group available for repeated drags, as in EBL and SBL.
+export function installPersistentFlyout(workspace, Blockly){
+ const flyout=workspace.getFlyout();
+ flyout.setAutoClose(false);
+ // Blockly reserves space for a persistent flyout even when it is hidden.
+ const metrics=workspace.getMetricsManager();
+ const measure=metrics.getFlyoutMetrics.bind(metrics);
+ metrics.getFlyoutMetrics=(...args)=>{
+  const size=measure(...args);
+  return flyout.isVisible()?size:{...size,width:0,height:0};
+ };
+ workspace.addChangeListener(event=>{
+  if(event.type===Blockly.Events.CLICK && event.targetType==='workspace'){
+   workspace.getToolbox().clearSelection();
+  }
+ });
+}

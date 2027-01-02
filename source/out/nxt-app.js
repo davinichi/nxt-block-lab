@@ -1,7 +1,7 @@
 import {setupUsbCheck} from './usb-check.js';
 import {installClassroomFeatures} from './classroom-features.js';
 import {NXTUSBConnection} from './nxt-usb.js';
-import {installStackDuplicate} from './nxt-editor.js';
+import {installPersistentFlyout,installStackDuplicate} from './nxt-editor.js';
 import {installNumberInput} from './nxt-number-input.js';
 import {installStructureWorkspace,saveMyBlock,isStructureDefinition} from './nxt-structure.js';
 import {setupBlocks,workspaceProgram,sample} from './nxt-blocks.js';
@@ -11,6 +11,7 @@ if(globalThis.NBLStartup?.failed)throw Error('Startup cancelled. Reload the page
 const $=id=>document.getElementById(id),storage='nxt-block-lab-v1',toolbox=setupBlocks(Blockly);
 const theme=Blockly.Theme.defineTheme('nxtlab',{base:Blockly.Themes.Classic,fontStyle:{family:'"Yu Gothic UI", Meiryo, sans-serif',size:12},blockStyles:{procedure_blocks:{colourPrimary:'#d32f2f'},math_blocks:{colourPrimary:'#00b84a'},variable_blocks:{colourPrimary:'#ff8c1a'},loop_blocks:{colourPrimary:'#f5a400'},logic_blocks:{colourPrimary:'#00b84a'}},componentStyles:{workspaceBackgroundColour:'#fbfcfd',toolboxBackgroundColour:'#fbe0e2',flyoutBackgroundColour:'#eef3f5',flyoutOpacity:1,scrollbarColour:'#b9c9ce',insertionMarkerColour:'#126c67',insertionMarkerOpacity:.3}});
 const workspace=Blockly.inject('blocklyDiv',{toolbox:NXTi18n.toolbox(toolbox),theme,renderer:'zelos',media:globalThis.NBLStartup?.media??'vendor/media/',trashcan:true,scrollbars:true,grid:{spacing:24,length:2,colour:'#e5ebee',snap:false},zoom:{controls:true,wheel:true,startScale:.85,minScale:.35,maxScale:1.5,scaleSpeed:1.1},move:{scrollbars:true,drag:true,wheel:true},sounds:false});
+installPersistentFlyout(workspace,Blockly);
 installStructureWorkspace(workspace,Blockly);
 installStackDuplicate(Blockly);
 installNumberInput(Blockly,message=>{$('editorHint').textContent=message;$('editorHint').className='';addLog(message);});
@@ -116,7 +117,7 @@ $('connectionType').onchange=connectionEnvironment;connectionEnvironment();
 globalThis.NBLStartup?.phase('保存した作品の復元','Restoring the saved project');
 try{const raw=localStorage.getItem(storage);if(raw!==null){const saved=JSON.parse(raw);if(saved?.format!=='nxt-block-lab'||saved.version!==1||!saved.workspace||typeof saved.workspace!=='object')throw Error('保存形式を確認できません。');load(saved.workspace,saved.name,saved.projectName,{mergedFrom:saved.mergedFrom});}else load(sample('tone'),'FirstSound');}catch(error){throw Error('保存した作品を復元できませんでした。元の自動保存は変更していません。',{cause:error});}
 new ResizeObserver(()=>Blockly.svgResize(workspace)).observe($('blocklyDiv'));
-window.nxtLab={workspace,compile:()=>compile(workspaceProgram(workspace)),getProject:project,version:'0.4.3',loadSample:name=>load(sample(name),name)};
+window.nxtLab={workspace,compile:()=>compile(workspaceProgram(workspace)),getProject:project,version:'0.4.4',loadSample:name=>load(sample(name),name)};
 
 $('exportCsv').onclick=async()=>{if(busy)return;busy=true;update();try{const name=$('csvName').value+'.csv';const data=await connection.readCsv(name);download(data,name,'text/csv');feedback(name+' を本体から保存しました。');}catch(e){feedback('CSVを取得できません：'+e.message,true);}finally{busy=false;update();}};
 
